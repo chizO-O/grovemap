@@ -1,0 +1,10 @@
+@extends('layouts.app')
+@section('title','Pay Online')
+@section('content')<div class="page-heading"><div><div class="eyebrow">{{ $account->account_code }}</div><h1>Pay online</h1><p>{{ $account->propertyProject?->name ?? 'Needs Property Assignment' }} · Block {{ $account->block_number }}, Lot {{ $account->lot_number }}</p></div></div>
+<div class="detail-grid"><section class="panel pad"><h2>Account summary</h2><div class="summary-balance"><span>Outstanding balance</span><strong>{{ \App\Services\Money::peso($snapshot['outstanding_cents']) }}</strong></div><dl class="details"><dt>Contract amount</dt><dd>{{ \App\Services\Money::peso($snapshot['total_cents']) }}</dd><dt>Already paid</dt><dd>{{ \App\Services\Money::peso($snapshot['paid_cents']) }}</dd>@if($snapshot['overdue_cents']>0)<dt>Overdue</dt><dd>{{ \App\Services\Money::peso($snapshot['overdue_cents']) }}</dd>@endif @if($nextDue)<dt>Next unpaid due date</dt><dd>{{ $nextDue->format('M d, Y') }}</dd>@endif</dl></section>
+<section class="panel pad"><h2>How much would you like to pay?</h2>
+<form method="POST" action="{{ route('online-payments.store',$account) }}">@csrf
+<label class="field-label">Amount (₱) *<input name="amount" type="number" required step="0.01" min="{{ \App\Services\Money::decimal($min) }}" max="{{ \App\Services\Money::decimal($snapshot['outstanding_cents']) }}" value="{{ old('amount',$suggested) }}"></label>
+<p class="muted tiny">Suggested: {{ \App\Services\Money::peso($suggestedCents) }} ({{ $snapshot['overdue_cents']>0?'your overdue amount':'your next installment' }}). Minimum online payment is {{ \App\Services\Money::peso($min) }}. Payments are applied to your earliest unpaid installment first.</p>
+<div class="alert warning">You will be taken to Xendit's secure payment page to pay with GCash, Maya or card. GroveMAP never sees your card or wallet details. Your balance updates automatically as soon as Xendit confirms the payment.</div>
+<div class="form-actions"><a class="btn secondary" href="{{ route('accounts.show',$account) }}">Cancel</a><button class="btn primary">Continue to secure payment</button></div></form></section></div>@endsection

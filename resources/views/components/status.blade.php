@@ -1,0 +1,1 @@
+@props(['value','overdue'=>false])<span {{ $attributes->class(['pill','pill-green'=>$value==='Fully Paid'||$value==='Paid','pill-amber'=>$value==='Partially Paid'||$value==='Upcoming','pill-gray'=>$value==='Unpaid','pill-red'=>$value==='Overdue']) }}>{{ $value }}</span>@if($overdue)<span class="pill pill-red">Overdue</span>@endif

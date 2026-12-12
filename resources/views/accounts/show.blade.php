@@ -1,0 +1,177 @@
+@extends('layouts.app')
+@section('title', 'Payment Account Details')
+@section('content')
+    <div class="page-heading">
+        <div>
+            <div class="eyebrow">{{ $account->account_code }}@if($account->contract_reference) ·
+            {{ $account->contract_reference }}@endif</div>
+            <h1>{{ $account->buyer->full_name }}</h1>
+            <p>{{ $account->propertyProject?->name ?? 'Needs Property Assignment' }} · Block {{ $account->block_number }} ·
+                Lot {{ $account->lot_number }}</p>
+        </div>
+        <div class="actions"><a class="btn secondary" href="{{ route('accounts.print', $account) }}" target="_blank">Print
+                Statement</a>@if(auth()->user()->role === 'buyer' && $snapshot['outstanding_cents'] > 0)<a class="btn primary"
+                href="{{ route('online-payments.create', $account) }}">Pay Online</a>@endif
+            @if(auth()->user()->hasRole('cashier', 'owner') && $snapshot['outstanding_cents'] > 0)<a class="btn primary"
+                href="{{ route('payments.create', $account) }}">+
+            {{ auth()->user()->role === 'owner' ? 'Import Prior Payment' : 'Record Payment' }}</a>@endif</div>
+    </div>
+    <div class="stat-grid three">
+        <div class="stat-card">
+            <div class="stat-label">Agreed Contract</div>
+            <div class="stat-number">{{ \App\Services\Money::peso($snapshot['total_cents']) }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Total Payments</div>
+            <div class="stat-number">{{ \App\Services\Money::peso($snapshot['paid_cents']) }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Outstanding Balance</div>
+            <div class="stat-number">{{ \App\Services\Money::peso($snapshot['outstanding_cents']) }}</div>
+        </div>
+    </div>
+    <div class="detail-grid">
+        <section class="panel pad">
+            <h2>Account & property details</h2>
+            <dl class="details">
+                <dt>Account status</dt>
+                <dd><x-status :value="$snapshot['status']" :overdue="$snapshot['overdue']" /></dd>
+                <dt>Paid progress</dt>
+                <dd>
+                    <div class="progress">
+                        <div style="width:{{ $snapshot['progress'] }}%"></div>
+                    </div>{{ $snapshot['progress'] }}%
+                </dd>
+                <dt>Payment type</dt>
+                <dd>{{ $account->payment_type === 'spot_cash' ? 'Spot Cash' : 'Monthly Installment' }}</dd>
+                <dt>Branch / Location</dt>
+                <dd>Toril</dd>
+                <dt>Property / Subdivision</dt>
+                <dd>{{ $account->propertyProject?->name ?? 'Needs Property Assignment' }}</dd>
+                <dt>Lot</dt>
+                <dd>Block {{ $account->block_number }} · Lot {{ $account->lot_number }}</dd>
+                <dt>Phase</dt>
+                <dd>{{ $account->phase ?: '—' }}</dd>
+                <dt>Lot area</dt>
+                <dd>{{ $account->lot_area ? $account->lot_area . ' sqm' : '—' }}</dd>
+                <dt>Agreement signed</dt>
+                <dd>{{ $account->agreement_date->format('M d, Y') }}</dd>
+                <dt>Company document no.</dt>
+                <dd>{{ $account->contract_reference ?: 'Not provided (optional)' }}</dd>
+                <dt>Overdue amount</dt>
+                <dd>{{ \App\Services\Money::peso($snapshot['overdue_cents']) }}</dd>
+            </dl>
+        </section>
+        <section class="panel pad">
+            <h2>Buyer contact & account notes</h2>
+            <dl class="details">
+                <dt>Name</dt>
+                <dd>{{ $account->buyer->full_name }}</dd>
+                <dt>Email</dt>
+                <dd>{{ $account->buyer->email ?: '—' }}</dd>
+                <dt>Phone</dt>
+                <dd>{{ $account->buyer->phone ?: '—' }}</dd>
+                <dt>Address</dt>
+                <dd>{{ $account->buyer->address ?: '—' }}</dd>
+                <dt>Property description</dt>
+                <dd>{{ $account->property_description ?: '—' }}</dd>
+                <dt>Notes</dt>
+                <dd>{{ $account->notes ?: '—' }}</dd>
+            </dl>
+        </section>
+    </div>
+    @if(auth()->user()->hasRole('owner', 'admin'))
+        <section class="panel pad" style="margin-bottom:20px">
+            <h2>{{ $account->property_project_id ? 'Correct Property Categorization' : 'Assign This Account to a Property' }}</h2>
+            <p class="muted tiny">Only the property association is updated. Amounts, due dates, receipts, and payment history
+                stay unchanged; the reassignment is logged.</p>
+            <form method="POST" action="{{ route('accounts.assign-property', $account) }}" class="filter">@csrf
+                @method('PUT')<select required name="property_project_id" aria-label="Choose the correct Toril property">
+                    <option value="">Select the property</option>@foreach($projects as $project)
+                        <option value="{{ $project->id }}" @selected($account->property_project_id === $project->id)>
+                    {{ $project->name }}</option>@endforeach
+                </select><button class="btn secondary">Save Property Assignment</button></form>
+        </section>
+    @endif
+    <section class="panel">
+        <div class="panel-head">
+            <div>
+                <h2>Installment obligations</h2>
+                <p>Paid allocations are applied to the earliest unpaid obligation.</p>
+            </div>
+        </div>
+        <div class="table-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>NO.</th>
+                        <th>TYPE</th>
+                        <th>DUE DATE</th>
+                        <th>EXPECTED</th>
+                        <th>SETTLED</th>
+                        <th>UNPAID</th>
+                        <th>STATE</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($snapshot['installments'] as $row)
+                        <tr>
+                            <td>{{ $row['entry']->sequence }}</td>
+                            <td>{{ ucwords(str_replace('_', ' ', $row['entry']->kind)) }}</td>
+                            <td>{{ $row['entry']->due_date->format('M d, Y') }}</td>
+                            <td class="money">{{ \App\Services\Money::peso(\App\Services\Money::cents($row['entry']->amount)) }}
+                            </td>
+                            <td class="money">{{ \App\Services\Money::peso($row['paid_cents']) }}</td>
+                            <td class="money">{{ \App\Services\Money::peso($row['due_cents']) }}</td>
+                            <td><x-status :value="$row['state']" /></td>
+                    </tr>@endforeach
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section class="panel">
+        <div class="panel-head">
+            <div>
+                <h2>Chronological payment history</h2>
+                <p>Financial entries are not silently edited or deleted.</p>
+            </div>
+        </div>
+        <div class="table-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>PAYMENT DATE</th>
+                        <th>AMOUNT</th>
+                        <th>REFERENCE</th>
+                        <th>METHOD</th>
+                        <th>TYPE</th>
+                        <th>CASHIER / ENCODER</th>
+                        <th>STATUS</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>@forelse($payments as $payment)
+                    <tr>
+                        <td>{{ $payment->paid_at->format('M d, Y') }}</td>
+                        <td class="money">{{ \App\Services\Money::peso(\App\Services\Money::cents($payment->amount)) }}</td>
+                        <td>{{ $payment->reference_number }}</td>
+                        <td>{{ $payment->method }}</td>
+                        <td>{{ ucwords(str_replace('_', ' ', $payment->entry_type)) }}</td>
+                        <td>{{ $payment->source === 'online' ? 'Online (Xendit)' : $payment->cashier->name }}</td>
+                        <td><span
+                                class="pill {{ $payment->status === 'posted' ? 'pill-green' : 'pill-red' }}">{{ ucfirst($payment->status) }}</span>
+                        </td>
+                        <td>@if(auth()->user()->hasRole('cashier', 'owner') && $payment->status === 'posted')
+                            <form class="reversal-inline" action="{{ route('reversals.request', $payment) }}" method="POST">
+                                @csrf<input required minlength="10" name="reason" placeholder="Reason (10+ chars)"
+                                    title="Explain why this payment should be reversed"><button class="link">Request
+                        Reversal</button></form>@endif
+                        </td>
+                    </tr>
+                @empty<tr>
+                        <td colspan="8" class="empty">No payments have been recorded.</td>
+                    </tr>@endforelse
+                </tbody>
+            </table>
+        </div>
+</section>@endsection

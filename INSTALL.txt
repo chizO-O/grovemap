@@ -1,0 +1,15 @@
+GroveMAP online payments (Xendit) — overlay package
+
+If you installed the EARLIER PayMongo package, first delete these two items from your project:
+   app/Services/PayMongo/        (whole folder)
+   config/paymongo.php
+and remove the PAYMONGO_* lines from your .env.  (The database migration is unchanged, so if you already ran
+it you do NOT need to migrate again.)
+
+1. Copy the contents of this folder over your project root (same folder structure).
+   - 13 NEW files, 7 CHANGED files. If you edited those 7 files yourself, apply only the diff instead:
+     patch -p1 < modified-files.diff      (run from your project root, on the ORIGINAL files)
+2. php artisan migrate
+3. Add the XENDIT_* variables from .env.example to your real .env, then: php artisan config:clear
+4. php artisan test        (expect all green)
+5. Read docs/ONLINE_PAYMENTS.md for Xendit account, webhook and tunnel setup.
