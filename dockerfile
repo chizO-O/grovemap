@@ -50,4 +50,4 @@ RUN chown -R www-data:www-data \
 
 EXPOSE 10000
 
-CMD ["sh", "-c", "php artisan config:cache && php artisan migrate --force --seed && exec apache2-foreground"]
+CMD ["sh", "-c", "php artisan route:clear && php artisan config:cache && php artisan migrate --force && php artisan route:list --path=webhooks && exec apache2-foreground"]
