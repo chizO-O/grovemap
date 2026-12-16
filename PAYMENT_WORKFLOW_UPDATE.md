@@ -1,0 +1,7 @@
+# Payment workflow update
+- Cashier amount defaults to overdue total, otherwise next unpaid installment. Editable; server ledger remains authoritative.
+- Paid overdue means a fully settled obligation whose current posted allocations include a receipt dated after the due date. It is not counted as currently overdue.
+- Reversal actions refer to whole receipts, not individual allocations. Pending approval does not change ledger balances. Approval requires notes. Corrected manual payments retain original receipt date, method, account, notes and entry type; new amount and new OR required. Original is immutable and linked through a new nullable unique foreign key. Online receipts cannot be manually corrected through this flow.
+- Audit rows link to readable details; prior events lacking data may show blanks. Existing log JSON remains stored.
+- Buyer login creation defaults checked; existing linked login is not disabled. Owner can reissue an unused temporary password; only hashed passwords persist in users, no readable password archive. Existing forced-login sessions must sign in again after upgrade. The normal session flash displays new credentials once; configure secure session storage and HTTPS.
+- New migration: 2026_12_14_000010_link_corrected_payments.php. Back up database, run php artisan migrate, clear caches and test on development first. PHP and JS syntax checked; Laravel tests and browser rendering not run (vendor and required extensions unavailable). Earlier PDF reports and Xendit issues remain outside this update.

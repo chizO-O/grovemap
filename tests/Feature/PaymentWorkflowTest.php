@@ -64,6 +64,19 @@ class PaymentWorkflowTest extends TestCase {
   $a=$this->account('1000.00');$this->pay($a,'800.00');
   $this->expectException(\Illuminate\Validation\ValidationException::class);$this->pay($a,'300.00','R-2');
  }
+ public function test_normalized_or_is_reserved_after_reversal_across_accounts():void {
+  $first=$this->account();$second=$this->account();
+  $payment=$this->pay($first,'100.00','000123');
+  $review=$payment->reversalRequests()->create(['requested_by'=>$this->cashier->id,'reason'=>'Wrong amount']);
+  app(AccountLedger::class)->decideReversal($review,$this->owner->id,true);
+  $this->expectException(\Illuminate\Validation\ValidationException::class);
+  $this->pay($second,'100.00','123');
+ }
+ public function test_transaction_numbers_and_posting_times_are_assigned():void {
+  $account=$this->account();$one=$this->pay($account,'100.00','R-ONE');$two=$this->pay($account,'100.00','R-TWO');
+  $this->assertNotNull($one->posted_at);$this->assertNotSame($one->transaction_number,$two->transaction_number);
+  $this->assertStringEndsWith(str_pad((string)$two->id,6,'0',STR_PAD_LEFT),$two->transaction_number);
+ }
  public function test_reversal_reallocates_remaining_posted_payments_to_earliest_due():void {
   $a=$this->account('200.00','installment',2);
   $old=$this->pay($a,'100.00','R-OLD');$this->pay($a,'100.00','R-NEW');
@@ -91,7 +104,7 @@ class PaymentWorkflowTest extends TestCase {
  public function test_owner_can_register_buyers_and_create_toril_payment_accounts():void {
   $this->actingAs($this->owner)->get(route('buyers.create'))->assertOk();
   $this->actingAs($this->owner)->post(route('buyers.store'),[
-   'full_name'=>'Toril Buyer','email'=>'toril-buyer@example.test','phone'=>'09123456789'
+   'first_name'=>'Toril','last_name'=>'Buyer','email'=>'toril-buyer@example.test','address_line_1'=>'Test Street','barangay'=>'Toril','province'=>'Davao del Sur','city'=>'Davao City','zip_code'=>'8025','phone'=>'09123456789',
   ])->assertRedirect();
   $buyer=Buyer::where('email','toril-buyer@example.test')->firstOrFail();
   $this->actingAs($this->owner)->get(route('accounts.create'))->assertOk();
@@ -99,7 +112,7 @@ class PaymentWorkflowTest extends TestCase {
    'buyer_id'=>$buyer->id,'property_project_id'=>$this->project->id,
    'location_id'=>Location::create(['name'=>'Another Region'])->id, // ignored, never trusted
    'block_number'=>'5','lot_number'=>'12','contract_reference'=>'TORIL-REF-1',
-   'agreement_date'=>'2026-10-01','contract_amount'=>'120000.00',
+   'street_name'=>'Test Street','barangay'=>'Toril','agreement_date'=>'2026-10-01','contract_amount'=>'120000.00',
    'payment_type'=>'spot_cash','first_due_date'=>'2026-11-01'
   ])->assertRedirect();
   $account=PaymentAccount::where('contract_reference','TORIL-REF-1')->firstOrFail();
@@ -107,7 +120,7 @@ class PaymentWorkflowTest extends TestCase {
  }
  public function test_new_buyers_receive_short_readable_codes():void {
   $this->actingAs($this->owner)->post(route('buyers.store'),[
-   'full_name'=>'Second Buyer','email'=>'second@example.test'
+   'first_name'=>'Second','last_name'=>'Buyer','email'=>'second@example.test','address_line_1'=>'Test Street','barangay'=>'Toril','province'=>'Davao del Sur','city'=>'Davao City','zip_code'=>'8025','phone'=>'09123456789',
   ])->assertRedirect();
   $buyer=Buyer::where('email','second@example.test')->firstOrFail();
   $this->assertSame('BUY-'.str_pad((string)$buyer->id,4,'0',STR_PAD_LEFT),$buyer->buyer_code);
@@ -122,7 +135,7 @@ class PaymentWorkflowTest extends TestCase {
   $this->actingAs($this->owner)->post(route('accounts.store'),[
    'buyer_id'=>$this->buyer->id,'property_project_id'=>$this->project->id,
    'block_number'=>'1','lot_number'=>'2',
-   'agreement_date'=>'2026-10-01','contract_amount'=>'250000.00',
+   'street_name'=>'Test Street','barangay'=>'Toril','agreement_date'=>'2026-10-01','contract_amount'=>'250000.00',
    'payment_type'=>'spot_cash','first_due_date'=>'2026-11-01'
   ])->assertRedirect();
   $account=PaymentAccount::latest('id')->firstOrFail();
@@ -135,7 +148,7 @@ class PaymentWorkflowTest extends TestCase {
   $payload=[
    'buyer_id'=>$this->buyer->id,'property_project_id'=>$this->project->id,
    'block_number'=>'1','lot_number'=>'2',
-   'agreement_date'=>'2026-10-01','contract_amount'=>'250000.00',
+   'street_name'=>'Test Street','barangay'=>'Toril','agreement_date'=>'2026-10-01','contract_amount'=>'250000.00',
    'payment_type'=>'spot_cash','first_due_date'=>'2026-11-01'
   ];
   $this->actingAs($this->owner)->post(route('accounts.store'),$payload)->assertRedirect();
@@ -150,7 +163,7 @@ class PaymentWorkflowTest extends TestCase {
  public function test_owner_can_edit_buyer_and_activate_portal():void {
   $this->actingAs($this->owner)->get(route('buyers.edit',$this->buyer))->assertOk();
   $this->actingAs($this->owner)->put(route('buyers.update',$this->buyer),[
-   'full_name'=>'Updated Buyer','email'=>'one@example.test'
+   'first_name'=>'Updated','last_name'=>'Buyer','email'=>'one@example.test','address_line_1'=>'Test Street','barangay'=>'Toril','province'=>'Davao del Sur','city'=>'Davao City','zip_code'=>'8025','phone'=>'09123456789',
   ])->assertRedirect();
   $this->assertSame('Updated Buyer',$this->buyer->fresh()->full_name);
  }
@@ -159,4 +172,51 @@ class PaymentWorkflowTest extends TestCase {
   $this->assertSame(['Toril'],Location::orderBy('name')->pluck('name')->all());
  }
 
+ public function test_first_due_date_cannot_precede_agreement_date():void {
+  $payload=['buyer_id'=>$this->buyer->id,'property_project_id'=>$this->project->id,'block_number'=>'1','lot_number'=>'2','street_name'=>'Test Street','barangay'=>'Toril','agreement_date'=>'2026-12-14','contract_amount'=>'100000.00','payment_type'=>'installment','installment_months'=>5,'first_due_date'=>'2026-12-07'];
+  $this->actingAs($this->owner)->post(route('accounts.store'),$payload)->assertSessionHasErrors(['first_due_date'=>'The first due date must be on or after the purchase agreement date.']);
+  $this->assertDatabaseCount('payment_accounts',0);
+  $this->post(route('accounts.store'),[...$payload,'first_due_date'=>'2026-12-14'])->assertRedirect()->assertSessionHasNoErrors();
+  $this->post(route('accounts.store'),[...$payload,'lot_number'=>'3','first_due_date'=>'2027-01-14'])->assertRedirect()->assertSessionHasNoErrors();
+  $this->assertDatabaseCount('payment_accounts',2);
+  $this->assertDatabaseCount('installment_schedules',10);
+  foreach (PaymentAccount::all() as $account) {
+   $this->assertSame('0.00',$account->down_payment);
+   $this->assertSame(10000000,$account->schedules->sum(fn($schedule)=>Money::cents($schedule->amount)));
+  }
+  $this->post(route('accounts.store'),[...$payload,'lot_number'=>'4','first_due_date'=>'2026-12-14','down_payment'=>''])->assertRedirect()->assertSessionHasNoErrors();
+  $this->assertDatabaseCount('payment_accounts',3);
+ }
+ public function test_installment_states_are_mutually_exclusive():void {
+  $a=$this->account('500.00','installment',5,'2026-01-01');$this->pay($a,'250.00');
+  $ledger=app(AccountLedger::class);
+  $snapshot=$ledger->snapshot($a->fresh(),'2026-03-02');
+  $this->assertSame(['Paid Overdue','Paid','Overdue','Upcoming','Upcoming'],array_column($snapshot['installments'],'state'));
+  $snapshot=$ledger->snapshot($a->fresh(),'2026-02-15');
+  $this->assertSame('Partially Paid',$snapshot['installments'][2]['state']);
+ }
+ public function test_late_settlement_has_single_paid_overdue_state():void {
+  $a=$this->account('100.00','installment',1,'2026-01-01');$this->pay($a,'100.00');
+  $snapshot=app(AccountLedger::class)->snapshot($a->fresh(),'2026-02-01');
+  $this->assertSame('Paid Overdue',$snapshot['installments'][0]['state']);$this->assertTrue($snapshot['installments'][0]['paid_late']);$this->assertFalse($snapshot['overdue']);
+ }
+ public function test_correction_requires_approval_and_new_receipt():void {
+  $a=$this->account();$old=$this->pay($a,'100.00','OR-OLD');
+  $this->actingAs($this->cashier)->get(route('payments.correct',$old))->assertForbidden();
+  $this->post(route('reversals.request',$old),['reason_category'=>'Wrong payment amount','reason'=>'Incorrect amount entered'])->assertRedirect();
+  $review=$old->reversalRequests()->firstOrFail();
+  $this->actingAs($this->owner)->post(route('reversals.review',$review),['decision'=>'approve','review_notes'=>'Verified original receipt'])->assertRedirect();
+  $data=['amount'=>'125.00','reference_number'=>'OR-NEW','idempotency_key'=>(string)Str::uuid()];
+  $this->actingAs($this->cashier)->post(route('payments.correct.store',$old),$data)->assertRedirect(route('accounts.show',$a));
+  $this->assertDatabaseHas('payments',['replaces_payment_id'=>$old->id,'reference_number'=>'OR-NEW','amount'=>'125.00']);
+  $this->assertSame('reversed',$old->fresh()->status);
+  $this->post(route('payments.correct.store',$old),$data)->assertRedirect();
+  $this->assertSame(1,Payment::where('replaces_payment_id',$old->id)->count());
+  $log=\App\Models\PaymentAuditLog::where('action','payment_reversed')->firstOrFail();
+  $this->get(route('audit.show',$log))->assertForbidden();
+  $this->get(route('audit.show',[$log,'dialog'=>1]))->assertForbidden();
+  $this->actingAs($this->owner)->get(route('audit.show',$log))->assertOk()->assertSee('Verified original receipt');
+  $this->get(route('audit.show',[$log,'dialog'=>1]))->assertOk()->assertSee('Verified original receipt')->assertDontSee('<!doctype html>',false);
+  $this->get(route('audit.index'))->assertOk()->assertSee('id="audit-dialog"',false);
+ }
 }

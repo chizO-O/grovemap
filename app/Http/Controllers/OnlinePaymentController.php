@@ -55,7 +55,7 @@ class OnlinePaymentController extends Controller {
 
  /** Staff monitoring list; "needs review" rows are payments Xendit collected that the ledger could not post. */
  public function index(Request $request){
-  $attempts=OnlinePaymentAttempt::with(['account.buyer','account.propertyProject','initiator'])->latest('id')->paginate(25);
+  $attempts=OnlinePaymentAttempt::with(['account.buyer','account.propertyProject','initiator'])->latest('id')->paginate(in_array((int)request('per_page'),[10,25,50],true)?(int)request('per_page'):10)->withQueryString();
   $review=OnlinePaymentAttempt::where('status','needs_review')->count();
   return view('online-payments.index',compact('attempts','review'));
  }

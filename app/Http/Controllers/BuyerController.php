@@ -17,21 +17,21 @@ class BuyerController extends Controller {
     ->orWhereRaw('LOWER(legacy_buyer_code) LIKE LOWER(?)',[$pattern])
     ->orWhereRaw('LOWER(phone) LIKE LOWER(?)',[$pattern]));
   }
-  return view('buyers.index',['buyers'=>$query->paginate(15)->withQueryString()]);
+  return view('buyers.index',['buyers'=>$query->paginate(in_array((int)request('per_page'),[10,25,50],true)?(int)request('per_page'):10)->withQueryString()]);
  }
  public function create(){return view('buyers.create');}
  public function store(Request $request){
-  $data=$request->validate(['full_name'=>'required|string|max:190','email'=>'nullable|email|max:190','phone'=>'nullable|string|max:60','address'=>'nullable|string|max:2000','notes'=>'nullable|string|max:2000','create_login'=>'sometimes|boolean']);
+  $data=$this->details($request);
   if($request->boolean('create_login'))$request->validate(['email'=>'required|email|unique:users,email']);
   $password=null;
   $buyer=DB::transaction(function()use($request,$data,&$password){
    $userId=null;
    if($request->boolean('create_login')){
     $password=Str::password(18);
-    $userId=User::create(['name'=>$data['full_name'],'email'=>$data['email'],'password'=>$password,'role'=>'buyer','is_active'=>true])->id;
+    $userId=User::create([...array_intersect_key($data,array_flip(['first_name','last_name','middle_initial','suffix','name_needs_review'])),'name'=>$data['full_name'],'email'=>$data['email'],'password'=>$password,'role'=>'buyer','is_active'=>true,'must_change_password'=>true])->id;
    }
    // Reserve a temporary unique value until the database assigns the buyer's numeric ID.
-   $buyer=Buyer::create(['user_id'=>$userId,'buyer_code'=>'PENDING-'.Str::uuid(),'full_name'=>$data['full_name'],
+   $buyer=Buyer::create([...$data,'user_id'=>$userId,'buyer_code'=>'PENDING-'.Str::uuid(),'full_name'=>$data['full_name'],
     'email'=>$data['email']??null,'phone'=>$data['phone']??null,'address'=>$data['address']??null,'notes'=>$data['notes']??null,
     'registered_at'=>today(),'created_by'=>$request->user()->id]);
    $buyer->update(['buyer_code'=>'BUY-'.str_pad((string)$buyer->id,4,'0',STR_PAD_LEFT)]);
@@ -49,21 +49,33 @@ class BuyerController extends Controller {
   DB::transaction(function()use($buyer,$password){
    $fresh=Buyer::query()->lockForUpdate()->findOrFail($buyer->id);
    abort_if($fresh->user_id!==null,422,'This buyer is already linked.');
-   $user=User::create(['name'=>$fresh->full_name,'email'=>$fresh->email,'password'=>$password,'role'=>'buyer','is_active'=>true]);
+   $user=User::create([...$fresh->only(['first_name','last_name','middle_initial','suffix','name_needs_review']),'name'=>$fresh->full_name,'email'=>$fresh->email,'password'=>$password,'role'=>'buyer','is_active'=>true,'must_change_password'=>true]);
    $fresh->update(['user_id'=>$user->id]);
   });
   return back()->with('success','Buyer portal access enabled.')->with('new_login','Buyer email: '.$buyer->email.' | Temporary password (displayed once): '.$password);
  }
  public function edit(Buyer $buyer){return view('buyers.create',compact('buyer'));}
  public function update(Request $request,Buyer $buyer){
-  $data=$request->validate(['full_name'=>'required|string|max:190','email'=>'nullable|email|max:190','phone'=>'nullable|string|max:60','address'=>'nullable|string|max:2000','notes'=>'nullable|string|max:2000']);
-  DB::transaction(function()use($buyer,$data){
+  $data=$this->details($request);
+  $password=null;
+  DB::transaction(function()use($buyer,$data,$request,&$password){
+   $buyer=Buyer::query()->lockForUpdate()->findOrFail($buyer->id);
    if($buyer->user_id){
     $duplicate=User::where('email',$data['email']??'')->where('id','!=',$buyer->user_id)->exists();
     if(!$data['email']||$duplicate)throw \Illuminate\Validation\ValidationException::withMessages(['email'=>'A linked portal requires a unique email address.']);
-    $buyer->user->update(['email'=>$data['email'],'name'=>$data['full_name']]);
+    $buyer->user->update(['email'=>$data['email'],'name'=>$data['full_name'],...array_intersect_key($data,array_flip(['first_name','last_name','middle_initial','suffix','name_needs_review']))]);
+   }elseif($request->boolean('create_login')){
+    if(empty($data['email'])||User::where('email',$data['email'])->exists())throw \Illuminate\Validation\ValidationException::withMessages(['email'=>'A unique email is required to enable portal access.']);
+    $password=Str::password(18);$user=User::create(['email'=>$data['email'],'name'=>$data['full_name'],...array_intersect_key($data,array_flip(['first_name','last_name','middle_initial','suffix','name_needs_review'])),'password'=>$password,'role'=>'buyer','is_active'=>true,'must_change_password'=>true]);$buyer->user_id=$user->id;
    }
    $buyer->update($data);
-  });return redirect()->route('buyers.show',$buyer)->with('success','Buyer contact details updated.');
+  });if($password)session()->flash('new_login','Buyer login: '.$data['email'].' | Temporary password (displayed once): '.$password);return redirect()->route('buyers.show',$buyer)->with('success','Buyer contact details updated.');
+ }
+ private function details(Request $request):array {
+  $request->merge(['phone'=>preg_replace('/[\s-]+/','',(string)$request->input('phone'))]);
+  $names=\App\Support\ContactFields::names($request);$address=\App\Support\ContactFields::address($request);
+  $data=$request->validate(['email'=>'nullable|email|max:190','phone'=>['required','regex:/^09\d{9}$/D'],'notes'=>'nullable|string|max:2000','create_login'=>'sometimes|boolean'],['phone.regex'=>'Enter an 11-digit Philippine mobile number beginning with 09.']);
+  unset($data['create_login']);$data['email']=$data['email']??null;$data['notes']=$data['notes']??null;
+  return [...$data,...$names,...$address,'full_name'=>\App\Support\ContactFields::display($names),'address'=>implode(', ',array_filter($address))];
  }
 }

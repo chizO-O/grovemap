@@ -1,8 +1,8 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in | GroveMAP</title><link rel="stylesheet" href="{{ asset('assets/grovemap.css') }}"><script src="{{ asset('assets/password-visibility.js') }}" defer></script></head><body class="login-body"><div class="login-layout">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in | GroveMAP</title><link rel="stylesheet" href="{{ asset('assets/grovemap.css') }}"><script src="{{ asset('assets/password-visibility.js') }}" defer></script><script src="{{ asset('assets/grovemap-ui.js') }}" defer></script></head><body class="login-body"><div class="login-layout">
 <div class="login-intro"><div class="brand login-brand"><div class="brand-mark">✦</div><div><strong>Grove<span>MAP</span></strong><small>SGRE Marketing</small></div></div><div class="intro-copy"><div class="eyebrow">A SMARTER WAY TO MONITOR PAYMENTS</div><h1>Every property payment, clearly accounted for.</h1><p>Track installment schedules, outstanding balances, and buyer payments — all in one secure workspace.</p></div><div class="intro-foot">Real Estate Payment & Installment Monitoring</div></div>
 <div class="login-panel"><div class="login-card"><div class="eyebrow">WELCOME BACK</div><h2>Sign in to your account</h2><p class="muted">Enter your authorized GroveMAP credentials to continue.</p>
-@if($errors->any())<div class="alert error">{{ $errors->first() }}</div>@endif
-<form method="POST" action="{{ route('login.attempt') }}">@csrf
+@include('components.toasts')
+<form novalidate method="POST" action="{{ route('login.attempt') }}">@csrf
 <label class="field-label">Email address<input type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username" placeholder="you@sgremarketing.com"></label>
 <x-password-field name="password" label="Password" autocomplete="current-password" placeholder="Enter your password" />
 <label class="remember"><input type="checkbox" name="remember"> Keep me signed in</label><button class="btn primary full">Sign in →</button></form><div class="login-note">Accounts are provided by an authorized GroveMAP administrator. Public registration is disabled.</div></div></div></div></body></html>

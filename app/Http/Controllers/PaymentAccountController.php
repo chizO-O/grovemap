@@ -49,26 +49,32 @@ class PaymentAccountController extends Controller {
   $data=$request->validate([
    'buyer_id'=>'required|exists:buyers,id',
    'property_project_id'=>'required|integer|exists:property_projects,id',
-   'phase'=>'nullable|string|max:60','block_number'=>'required|string|max:60','lot_number'=>'required|string|max:60',
-   'lot_area'=>'nullable|numeric|min:0|max:9999999','property_description'=>'nullable|string|max:2000',
-   'contract_reference'=>'nullable|string|max:190|unique:payment_accounts,contract_reference','agreement_date'=>'required|date',
+   'phase'=>'nullable|string|max:60','block_number'=>'nullable|string|max:60','lot_number'=>'required|string|max:60',
+   'lot_area'=>'nullable|numeric|min:0|max:9999999','street_name'=>'nullable|string|max:100','barangay'=>'nullable|string|max:100','property_description'=>'nullable|string|max:2000',
+   'contract_reference'=>'nullable|string|max:190|unique:payment_accounts,contract_reference','agreement_date'=>'required|date_format:Y-m-d|after_or_equal:1900-01-01|before_or_equal:2100-12-31',
    'contract_amount'=>'required|numeric|gt:0|decimal:0,2|max:999999999999',
    'payment_type'=>['required',Rule::in(['spot_cash','installment'])],
-   'down_payment'=>'nullable|numeric|min:0|decimal:0,2','down_payment_due_date'=>'nullable|date',
-   'installment_months'=>'nullable|integer|min:1|max:600','first_due_date'=>'required|date','notes'=>'nullable|string|max:2000',
-  ]);
+   'down_payment'=>'nullable|numeric|min:0|decimal:0,2','down_payment_due_date'=>'nullable|date_format:Y-m-d|after_or_equal:1900-01-01|before_or_equal:2100-12-31',
+   'installment_months'=>'nullable|integer|min:1|max:600','first_due_date'=>'required|date_format:Y-m-d|after_or_equal:1900-01-01|before_or_equal:2100-12-31|after_or_equal:agreement_date','notes'=>'nullable|string|max:2000',
+  ],['first_due_date.after_or_equal'=>'The first due date must be on or after the purchase agreement date.']);
+  
   $project=PropertyProject::forToril()->where('active',true)->findOrFail($data['property_project_id']);
   $data['project_name']=$project->name; // Compatibility with existing account data; project FK is authoritative.
   // A company-issued agreement/document number may not exist.
   $data['contract_reference']=trim((string)($data['contract_reference']??'')) ?: null;
+  $data['down_payment']=Money::decimal(Money::cents((string)($data['down_payment']??'0')));
   if($data['payment_type']==='installment'){
    $request->validate(['installment_months'=>'required|integer|min:1|max:600']);
-   if(($data['down_payment']??0)>0)$request->validate(['down_payment_due_date'=>'required|date']);
+   if(($data['down_payment']??0)>0)$request->validate(['down_payment_due_date'=>'required|date_format:Y-m-d|after_or_equal:1900-01-01|before_or_equal:2100-12-31']);
   }else{$data['down_payment']='0.00';$data['down_payment_due_date']=null;$data['installment_months']=null;}
   if(Money::cents((string)($data['down_payment']??'0'))>=Money::cents((string)$data['contract_amount']))return back()->withErrors(['down_payment'=>'Down payment must be less than contract price.'])->withInput();
   // Every newly registered obligation is for SGRE Marketing's Toril branch only.
   $data['location_id']=Location::firstOrCreate(['name'=>'Toril'],['active'=>true])->id;
-  $account=DB::transaction(function()use($data,$request,$builder){
+  $account=DB::transaction(function()use($data,$request,$builder,$project){
+   $locked=PropertyProject::lockForUpdate()->findOrFail($project->id);
+   abort_unless($locked->active,422);
+   if(!$locked->property_type){$request->validate(['block_number'=>'required|string|max:60','street_name'=>'required|string|max:100','barangay'=>'required|string|max:100']);$data['city']='Davao City';$data['property_description']=implode(', ',array_filter([$data['street_name'],$data['barangay'],$data['city'],$data['property_description']??null]));}
+   $data=\App\Services\PropertyCapacity::check($locked,$data);
    $account=PaymentAccount::create([...$data,'account_code'=>'ACC-'.Str::upper(Str::random(10)),'activated_at'=>today(),'created_by'=>$request->user()->id]);
    $builder->build($account);
    PaymentAuditLog::create(['payment_account_id'=>$account->id,'actor_id'=>$request->user()->id,'action'=>'account_created','details'=>['contract_amount'=>$account->contract_amount,'contract_reference'=>$account->contract_reference,'payment_type'=>$account->payment_type]]);
@@ -79,7 +85,7 @@ class PaymentAccountController extends Controller {
  public function show(Request $request,PaymentAccount $account,AccountLedger $ledger){
   abort_unless($account->location->name==='Toril',404);
   if($request->user()->role==='buyer')abort_unless($account->buyer()->where('user_id',$request->user()->id)->exists(),403);
-  $account->load(['buyer','location','propertyProject','schedules.allocations.payment','payments.cashier']);
+  $account->load(['buyer','location','propertyProject','schedules.allocations.payment.reversalRequests','payments.cashier','payments.reversalRequests','payments.replacement','payments.original']);
   $projects=PropertyProject::forToril()->where('active',true)->orderBy('name')->get();
   $snapshot=$ledger->snapshot($account);$payments=$account->payments->sortByDesc(fn($p)=>$p->paid_at->format('Y-m-d').' '.$p->id);
   return view('accounts.show',compact('account','snapshot','payments','projects'));

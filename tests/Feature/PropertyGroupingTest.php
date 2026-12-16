@@ -36,14 +36,14 @@ class PropertyGroupingTest extends TestCase {
   $this->account($this->alpha,'2','3');$this->account($this->beta,'5','6');
   $this->actingAs($this->owner)->get(route('accounts.index'))->assertOk()
    ->assertSee('Sample Development Alpha')->assertSee('Sample Development Beta')
-   ->assertSee('Toril is the location');
+   ->assertSee('PROPERTY DIRECTORY');
   $this->actingAs($this->owner)->get(route('properties.show',$this->alpha))->assertOk()
    ->assertSee('Buyer One')->assertSee('B2 / L3')->assertDontSee('B5 / L6');
   $this->actingAs($this->cashier)->get(route('properties.show',$this->beta))->assertOk()->assertSee('B5 / L6');
  }
  public function test_new_account_must_select_an_actual_property_in_toril():void {
   $payload=['buyer_id'=>$this->buyer->id,'block_number'=>'2','lot_number'=>'3',
-   'agreement_date'=>'2026-10-01','contract_amount'=>'250000.00',
+   'street_name'=>'Test Street','barangay'=>'Toril','agreement_date'=>'2026-10-01','contract_amount'=>'250000.00',
    'payment_type'=>'spot_cash','first_due_date'=>'2026-11-01'];
   $this->actingAs($this->owner)->post(route('accounts.store'),$payload)
    ->assertSessionHasErrors('property_project_id');
@@ -71,6 +71,15 @@ class PropertyGroupingTest extends TestCase {
   $this->assertSame($before['paid_cents'],$after['paid_cents']);
   $this->assertDatabaseHas('payment_audit_logs',['payment_account_id'=>$account->id,'action'=>'property_assigned']);
  }
+ public function test_configured_property_enforces_plot_and_area_limits():void {
+  $this->alpha->update(['property_type'=>'subdivision','block_count'=>2,'lots_per_block'=>2,'total_area'=>'100.00','barangay'=>'Lubogan','district'=>'Toril']);
+  $payload=['buyer_id'=>$this->buyer->id,'property_project_id'=>$this->alpha->id,'block_number'=>'1','lot_number'=>'1','lot_area'=>'60.00','street_name'=>'Test Street','agreement_date'=>'2026-10-01','contract_amount'=>'250000.00','payment_type'=>'spot_cash','first_due_date'=>'2026-11-01'];
+  $this->actingAs($this->owner)->post(route('accounts.store'),[...$payload,'block_number'=>'3'])->assertSessionHasErrors('block_number');
+  $this->post(route('accounts.store'),$payload)->assertSessionHasNoErrors();
+  $this->post(route('accounts.store'),$payload)->assertSessionHasErrors('lot_number');
+  $this->post(route('accounts.store'),[...$payload,'lot_number'=>'2'])->assertSessionHasErrors('lot_area');
+  $this->post(route('accounts.store'),[...$payload,'lot_number'=>'2','lot_area'=>'40'])->assertSessionHasNoErrors();
+ }
  public function test_buyer_sees_only_their_properties_and_cannot_reclassify_accounts():void {
   $this->account($this->alpha);
   $this->actingAs($this->buyerUser)->get(route('accounts.index'))->assertOk()
@@ -82,12 +91,12 @@ class PropertyGroupingTest extends TestCase {
  }
  public function test_owner_can_add_and_edit_property_without_inventing_another_branch():void {
   $this->actingAs($this->owner)->post(route('properties.store'),[
-   'name'=>'Sample Development Gamma','location_id'=>12345,'site_address'=>'Toril test area',
+   'name'=>'Sample Development Gamma','location_id'=>12345,'street_name'=>'Test Street','barangay'=>'Toril','property_type'=>'single_lot','lot_count'=>2,'total_area'=>'500','district'=>'Toril',
   ])->assertRedirect();
   $gamma=PropertyProject::where('name','Sample Development Gamma')->firstOrFail();
   $this->assertSame('Toril',$gamma->location->name);
   $this->actingAs($this->owner)->put(route('properties.update',$gamma),[
-   'name'=>'Sample Development Gamma - Revised','site_address'=>'Toril test area',
+   'name'=>'Sample Development Gamma - Revised','street_name'=>'Test Street','barangay'=>'Toril','property_type'=>'single_lot','lot_count'=>2,'total_area'=>'500','district'=>'Toril',
   ])->assertRedirect();
   $this->assertSame('Sample Development Gamma - Revised',$gamma->fresh()->name);
  }

@@ -1,0 +1,2 @@
+# Down payment hotfix
+Optional omitted or blank down payments are normalized to 0.00 before account creation. The PaymentAccount model also supplies a default for newly constructed instances. Money::cents remains strict. The date regression test now checks schedule totals and blank down payment input. PHP syntax checks passed; Laravel runtime tests were not run because dependencies and PHP SQLite extension are unavailable. No migration needed.

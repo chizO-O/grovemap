@@ -37,4 +37,17 @@ class DashboardController extends Controller {
   $summary['due_soon']=$rows->filter(fn($r)=>$r['snapshot']['next_due'] && $r['snapshot']['next_due']>=$today && $r['snapshot']['next_due']<=$cutoff)->count();
   return view('dashboard.index',compact('rows','summary','monthly','history','maxCollection'));
  }
+ public function details(Request $request,AccountLedger $ledger){
+  $filters=$request->validate(['status'=>'nullable|in:all,fully,partial,unpaid,outstanding,overdue,due_soon','from'=>'nullable|date_format:Y-m-d|after_or_equal:1900-01-01|before_or_equal:2100-12-31','to'=>'nullable|date_format:Y-m-d|after_or_equal:1900-01-01|before_or_equal:2100-12-31','q'=>'nullable|string|max:190']);
+  if(!empty($filters['from'])&&!empty($filters['to'])&&$filters['from']>$filters['to'])return back()->withErrors(['to'=>'End date must not precede start date.']);
+  $status=$request->routeIs('accounts.overdue')?'overdue':($filters['status']??'all');
+  $from=$filters['from']??null;$to=$filters['to']??null;$today=now()->toDateString();$cutoff=now()->addDays(7)->toDateString();
+  $query=PaymentAccount::forToril()->with(['buyer','propertyProject','schedules.allocations.payment','payments'])->when($request->user()->role==='buyer',fn($q)=>$q->whereHas('buyer',fn($b)=>$b->where('user_id',$request->user()->id)));
+  if(!empty($filters['q'])){$like='%'.$filters['q'].'%';$query->where(fn($q)=>$q->whereRaw('LOWER(account_code) LIKE LOWER(?)',[$like])->orWhereHas('buyer',fn($b)=>$b->whereRaw('LOWER(full_name) LIKE LOWER(?)',[$like])));}
+  $rows=$query->orderByDesc('id')->get()->map(function($account)use($ledger,$from,$to,$today){$s=$ledger->snapshot($account);$due=collect($s['installments'])->filter(fn($i)=>$i['due_cents']>0&&$i['entry']->due_date->toDateString()<$today&&(!$from||$i['entry']->due_date->toDateString()>=$from)&&(!$to||$i['entry']->due_date->toDateString()<=$to));return ['account'=>$account,'snapshot'=>$s,'period_due'=>$due->sum('due_cents'),'period_dates'=>$due->map(fn($i)=>$i['entry']->due_date->format('m/d/Y'))->implode(', ')];});
+  $rows=$rows->filter(fn($r)=>match($status){'fully'=>$r['snapshot']['status']==='Fully Paid','partial'=>$r['snapshot']['status']==='Partially Paid','unpaid'=>$r['snapshot']['status']==='Unpaid','outstanding'=>$r['snapshot']['outstanding_cents']>0,'overdue'=>$r['period_due']>0,'due_soon'=>$r['snapshot']['next_due']&&$r['snapshot']['next_due']>=$today&&$r['snapshot']['next_due']<=$cutoff,default=>true});
+  if($status==='outstanding')$rows=$rows->sortByDesc('snapshot.outstanding_cents');
+  $perPage=in_array((int)$request->query('per_page'),[10,25,50],true)?(int)$request->query('per_page'):10;$page=\Illuminate\Pagination\Paginator::resolveCurrentPage();$rows=new \Illuminate\Pagination\LengthAwarePaginator($rows->forPage($page,$perPage)->values(),$rows->count(),$perPage,$page,['path'=>$request->url()]);$rows->withQueryString();
+  return view('accounts.details',compact('rows','status'));
+ }
 }

@@ -109,6 +109,7 @@ class OnlinePaymentTest extends TestCase {
 
  // ---------- the callback: the only thing that credits money ----------
  public function test_verified_callback_posts_the_payment_and_allocates_it_automatically():void {
+  $this->travelTo(\Illuminate\Support\Carbon::parse('2026-01-15 12:00:00')); 
   $attempt=$this->startCheckout('10000.00');
   $this->xenditPays($attempt)->assertOk()->assertJson(['outcome'=>'posted']);
   $payment=Payment::firstOrFail();
@@ -133,6 +134,7 @@ class OnlinePaymentTest extends TestCase {
   $p=Payment::firstOrFail();$this->assertSame('Card',$p->method);$this->assertSame(self::INVOICE_ID,$p->reference_number);
  }
  public function test_partial_amounts_split_across_installments_like_manual_payments_do():void {
+  $this->travelTo(\Illuminate\Support\Carbon::parse('2026-01-15 12:00:00')); 
   $attempt=$this->startCheckout('15000.00');
   $this->xenditPays($attempt)->assertOk();
   $snap=$this->snapshot();$this->assertSame('Paid',$snap['installments'][0]['state']);$this->assertSame(500000,$snap['installments'][1]['paid_cents']);

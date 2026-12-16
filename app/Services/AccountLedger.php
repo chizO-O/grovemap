@@ -15,12 +15,12 @@ class AccountLedger {
   $dueSoon=null;$overdue=0;$overdueCount=0;$items=[];
   $today=$asOf??now()->toDateString();
   foreach($account->schedules as $entry){
-   $settled=0;
-   foreach($entry->allocations as $allocation)if($allocation->payment && $allocation->payment->status==='posted')$settled+=Money::cents($allocation->amount);
+   $settled=0;$late=false;
+   foreach($entry->allocations as $allocation)if($allocation->payment && $allocation->payment->status==='posted'){$settled+=Money::cents($allocation->amount);if($allocation->payment->paid_at->gt($entry->due_date))$late=true;}
    $expected=Money::cents($entry->amount);$unpaid=max(0,$expected-$settled);
    if($unpaid>0 && $entry->due_date->toDateString()<$today){$overdue+=$unpaid;$overdueCount++;}
    if($unpaid>0 && ($dueSoon===null || $entry->due_date->toDateString()<$dueSoon))$dueSoon=$entry->due_date->toDateString();
-   $items[]=['entry'=>$entry,'paid_cents'=>$settled,'due_cents'=>$unpaid,'state'=>$unpaid===0?'Paid':($entry->due_date->toDateString()<$today?'Overdue':($settled>0?'Partially Paid':'Upcoming'))];
+   $items[]=['entry'=>$entry,'paid_cents'=>$settled,'due_cents'=>$unpaid,'paid_late'=>$unpaid===0 && $late,'state'=>$unpaid===0?($late?'Paid Overdue':'Paid'):($entry->due_date->toDateString()<$today?'Overdue':($settled>0?'Partially Paid':'Upcoming'))];
   }
   $outstanding=max(0,$total-$paid);
   return ['total_cents'=>$total,'paid_cents'=>$paid,'outstanding_cents'=>$outstanding,'progress'=>($total>0?round(100*$paid/$total,1):0),
@@ -29,19 +29,26 @@ class AccountLedger {
  }
 
  public function record(PaymentAccount $account,array $values,int $cashierId):Payment {
-  return DB::transaction(function()use($account,$values,$cashierId){
+  try { return DB::transaction(function()use($account,$values,$cashierId){
    $account=PaymentAccount::query()->lockForUpdate()->findOrFail($account->id);
    $existing=Payment::where('idempotency_key',$values['idempotency_key'])->first();
    if($existing){
-    if($existing->payment_account_id!==$account->id || Money::cents($existing->amount)!==Money::cents($values['amount']) || $existing->reference_number!==$values['reference_number'] || $existing->method!==$values['method'] || $existing->paid_at->toDateString()!==$values['paid_at'] || $existing->entry_type!==$values['entry_type'])throw ValidationException::withMessages(['idempotency_key'=>'This submission key was already used for a different transaction.']);
+    if($existing->payment_account_id!==$account->id || Money::cents($existing->amount)!==Money::cents($values['amount']) || $existing->reference_number!==$values['reference_number'] || $existing->method!==$values['method'] || $existing->paid_at->toDateString()!==$values['paid_at'] || $existing->entry_type!==$values['entry_type'] || (int)$existing->replaces_payment_id!==(int)($values['replaces_payment_id']??0))throw ValidationException::withMessages(['idempotency_key'=>'This submission key was already used for a different transaction.']);
     return $existing;
    }
-   if(Payment::where('payment_account_id',$account->id)->where('method',$values['method'])->where('reference_number',$values['reference_number'])->exists())throw ValidationException::withMessages(['reference_number'=>'This receipt reference is already recorded for this account and method.']);
+   if(!empty($values['replaces_payment_id'])){
+    $original=Payment::where('payment_account_id',$account->id)->findOrFail($values['replaces_payment_id']);
+    if($original->status!=='reversed'||$original->source==='online'||!$original->reversalRequests()->where('status','approved')->exists()||Payment::where('replaces_payment_id',$original->id)->exists())throw ValidationException::withMessages(['reference_number'=>'This receipt is not eligible for correction or has already been replaced.']);
+    foreach(['paid_at','method','entry_type','notes'] as $field){$expected=$field==='paid_at'?$original->paid_at->toDateString():$original->{$field};if(($values[$field]??null)!==$expected)throw ValidationException::withMessages(['amount'=>'A correction may change only the amount and receipt number.']);}
+   }
+   $normalized=($values['source']??'manual')==='online'?null:ReceiptReference::normalize($values['reference_number']);
+   if($normalized!==null && ($normalized==='' || Payment::where('normalized_or',$normalized)->exists()))throw ValidationException::withMessages(['reference_number'=>'This OR number is invalid or already recorded, including reversed payments.']);
    $paidCents=0;
    foreach(Payment::where('payment_account_id',$account->id)->where('status','posted')->get(['amount']) as $row)$paidCents+=Money::cents($row->amount);
    $amount=Money::cents($values['amount']);$remaining=Money::cents($account->contract_amount)-$paidCents;
    if($amount<=0 || $amount>$remaining)throw ValidationException::withMessages(['amount'=>'Payment must be positive and cannot exceed the outstanding balance.']);
-   $payment=Payment::create([...$values,'payment_account_id'=>$account->id,'recorded_by'=>$cashierId,'status'=>'posted']);
+   $payment=Payment::create([...$values,'payment_account_id'=>$account->id,'recorded_by'=>$cashierId,'status'=>'posted','normalized_or'=>$normalized,'posted_at'=>now()]);
+   $payment->update(['transaction_number'=>'TXN-'.now()->format('Y').'-'.str_pad((string)$payment->id,6,'0',STR_PAD_LEFT)]);
    $unallocated=$amount;
    $schedules=$account->schedules()->orderBy('sequence')->get();
    foreach($schedules as $schedule){
@@ -53,12 +60,16 @@ class AccountLedger {
     if($unallocated===0)break;
    }
    if($unallocated!==0)throw ValidationException::withMessages(['amount'=>'Payment allocation did not reconcile.']);
-   PaymentAuditLog::create(['payment_account_id'=>$account->id,'payment_id'=>$payment->id,'actor_id'=>$cashierId,'action'=>'payment_recorded','details'=>['amount'=>$payment->amount,'entry_type'=>$payment->entry_type,'reference'=>$payment->reference_number]]);
+   PaymentAuditLog::create(['payment_account_id'=>$account->id,'payment_id'=>$payment->id,'actor_id'=>$cashierId,'action'=>'payment_recorded','details'=>['amount'=>$payment->amount,'entry_type'=>$payment->entry_type,'reference'=>$payment->reference_number,'replaces_payment_id'=>$payment->replaces_payment_id]]);
    return $payment;
-  },3);
+  },3); } catch (\Illuminate\Database\QueryException $e) {
+   if(in_array((string)$e->getCode(),['23000','23505'],true) && str_contains(strtolower($e->getMessage()),'normalized_or')) throw ValidationException::withMessages(['reference_number'=>'This OR number is already recorded, including reversed payments.']);
+   throw $e;
+  }
  }
  public function decideReversal(PaymentReversalRequest $request,int $ownerId,bool $approve,?string $notes=null):void {
   DB::transaction(function()use($request,$ownerId,$approve,$notes){
+   PaymentAccount::query()->lockForUpdate()->findOrFail($request->payment->payment_account_id);
    $review=PaymentReversalRequest::query()->lockForUpdate()->findOrFail($request->id);
    if($review->status!=='pending')throw ValidationException::withMessages(['review'=>'This request has already been reviewed.']);
    $payment=Payment::query()->lockForUpdate()->findOrFail($review->payment_id);
@@ -69,7 +80,7 @@ class AccountLedger {
     $payment->update(['status'=>'reversed','reversed_at'=>now(),'reversed_by'=>$ownerId,'reversal_reason'=>$review->reason]);
     $this->reallocatePostedPayments($payment->payment_account_id);
    }
-   PaymentAuditLog::create(['payment_account_id'=>$payment->payment_account_id,'payment_id'=>$payment->id,'actor_id'=>$ownerId,'action'=>$approve?'payment_reversed':'reversal_rejected','details'=>['request_id'=>$review->id,'reason'=>$review->reason,'review_notes'=>$notes]]);
+   PaymentAuditLog::create(['payment_account_id'=>$payment->payment_account_id,'payment_id'=>$payment->id,'actor_id'=>$ownerId,'action'=>$approve?'payment_reversed':'reversal_rejected','details'=>['request_id'=>$review->id,'reason'=>$review->reason,'review_notes'=>$notes,'amount'=>$payment->amount,'reference'=>$payment->reference_number,'requested_by'=>$review->requested_by,'requested_at'=>$review->created_at->toIso8601String(),'reviewed_by'=>$ownerId,'reviewed_at'=>$review->reviewed_at->toIso8601String()]]);
   },3);
  }
 

@@ -9,7 +9,7 @@ Route::middleware('guest')->group(function () {
 
 // Xendit calls this server-to-server: no session, no CSRF (see bootstrap/app.php). Security = callback token + API re-check.
 Route::post('/webhooks/xendit', [OnlinePaymentController::class, 'webhook'])->middleware('throttle:300,1')->name('webhooks.xendit');
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/profile', [ProfileController::class, 'edit'])->middleware('role:owner,admin,cashier,buyer')->name('profile.edit');
     Route::put('/profile/password', [ProfileController::class, 'changePassword'])->middleware('role:owner,admin,cashier,buyer')->name('profile.password');
@@ -18,6 +18,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/accounts/unassigned', [PropertyProjectController::class, 'unassigned'])->middleware('role:owner,admin,cashier,buyer')->name('accounts.unassigned');
     Route::get('/properties/{property}/accounts', [PropertyProjectController::class, 'show'])->middleware('role:owner,admin,cashier,buyer')->name('properties.show');
     Route::get('/accounts/create', [PaymentAccountController::class, 'create'])->middleware('role:owner,admin')->name('accounts.create');
+    Route::get('/accounts/details', [DashboardController::class, 'details'])->middleware('role:owner,admin,cashier,buyer')->name('accounts.details');
+    Route::get('/overdue-accounts', [DashboardController::class, 'details'])->middleware('role:owner,admin,cashier,buyer')->name('accounts.overdue');
     Route::get('/accounts/{account}', [PaymentAccountController::class, 'show'])->middleware('role:owner,admin,cashier,buyer')->name('accounts.show');
     Route::get('/payments', [PaymentController::class, 'index'])->middleware('role:owner,admin,cashier,buyer')->name('payments.index');
     Route::get('/accounts/{account}/print', [ReportController::class, 'printAccount'])->middleware('role:owner,admin,cashier,buyer')->name('accounts.print');
@@ -45,6 +47,10 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:cashier,owner')->group(function () {
         Route::get('/accounts/{account}/payments/create', [PaymentController::class, 'create'])->name('payments.create');
         Route::post('/accounts/{account}/payments', [PaymentController::class, 'store'])->name('payments.store');
+        Route::get('/reversals', [ReversalController::class, 'index'])->name('reversals.index');
+        Route::get('/payments/{payment}/correct', [PaymentController::class, 'correct'])->name('payments.correct');
+        Route::post('/payments/{payment}/correct', [PaymentController::class, 'storeCorrection'])->name('payments.correct.store');
+        Route::get('/payments/{payment}/reversal-requests', [ReversalController::class, 'create'])->name('reversals.create');
         Route::post('/payments/{payment}/reversal-requests', [ReversalController::class, 'request'])->name('reversals.request');
     });
     Route::middleware('role:owner,admin,cashier')->group(function () {
@@ -60,7 +66,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/online-payments', [OnlinePaymentController::class, 'index'])->middleware('role:owner,admin,cashier')->name('online-payments.index');
     Route::middleware('role:owner')->group(function () {
         Route::get('/audit-history', [AuditController::class, 'index'])->name('audit.index');
-        Route::get('/reversals', [ReversalController::class, 'index'])->name('reversals.index');
+        Route::get('/audit-history/{log}', [AuditController::class, 'show'])->name('audit.show');
+        Route::post('/users/{user}/temporary-password', [EmployeeController::class, 'reissue'])->middleware('throttle:5,1')->name('users.reissue');
+        
         Route::post('/reversals/{reversal}/review', [ReversalController::class, 'review'])->name('reversals.review');
     });
 });

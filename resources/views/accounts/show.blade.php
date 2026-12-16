@@ -1,6 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Payment Account Details')
 @section('content')
+<a class="btn secondary small" href="{{ $account->property_project_id ? route('properties.show',$account->property_project_id) : route('accounts.index') }}">← Back to payment accounts</a>
     <div class="page-heading">
         <div>
             <div class="eyebrow">{{ $account->account_code }}@if($account->contract_reference) ·
@@ -85,7 +86,7 @@
             <h2>{{ $account->property_project_id ? 'Correct Property Categorization' : 'Assign This Account to a Property' }}</h2>
             <p class="muted tiny">Only the property association is updated. Amounts, due dates, receipts, and payment history
                 stay unchanged; the reassignment is logged.</p>
-            <form method="POST" action="{{ route('accounts.assign-property', $account) }}" class="filter">@csrf
+            <form novalidate method="POST" action="{{ route('accounts.assign-property', $account) }}" class="filter">@csrf
                 @method('PUT')<select required name="property_project_id" aria-label="Choose the correct Toril property">
                     <option value="">Select the property</option>@foreach($projects as $project)
                         <option value="{{ $project->id }}" @selected($account->property_project_id === $project->id)>
@@ -110,7 +111,7 @@
                         <th>EXPECTED</th>
                         <th>SETTLED</th>
                         <th>UNPAID</th>
-                        <th>STATE</th>
+                        <th>STATE</th>@if(auth()->user()->hasRole('cashier','owner'))<th>ACTION</th>@endif
                     </tr>
                 </thead>
                 <tbody>
@@ -124,6 +125,7 @@
                             <td class="money">{{ \App\Services\Money::peso($row['paid_cents']) }}</td>
                             <td class="money">{{ \App\Services\Money::peso($row['due_cents']) }}</td>
                             <td><x-status :value="$row['state']" /></td>
+                            @if(auth()->user()->hasRole('cashier','owner'))<td><div class="actions">@foreach($row['entry']->allocations->filter(fn($a)=>$a->payment?->status==='posted') as $allocation)@php($receipt=$allocation->payment) @if($receipt->reversalRequests->contains('status','pending'))<span class="pill pill-amber">Pending reversal approval · {{ $receipt->reference_number }}</span>@else<a class="btn secondary small" href="{{ route('reversals.create',$receipt) }}">Reversal · {{ $receipt->reference_number }}</a>@endif @endforeach @if($row['paid_cents']===0)<span class="muted">No payment to reverse</span>@endif</div></td>@endif
                     </tr>@endforeach
                 </tbody>
             </table>
@@ -154,19 +156,19 @@
                     <tr>
                         <td>{{ $payment->paid_at->format('M d, Y') }}</td>
                         <td class="money">{{ \App\Services\Money::peso(\App\Services\Money::cents($payment->amount)) }}</td>
-                        <td>{{ $payment->reference_number }}</td>
+                        <td>{{ $payment->reference_number }}<div class="muted tiny">{{ $payment->transaction_number }}</div>@if($payment->original)<div>Replaces {{ $payment->original->reference_number }}</div>@endif</td>
                         <td>{{ $payment->method }}</td>
                         <td>{{ ucwords(str_replace('_', ' ', $payment->entry_type)) }}</td>
                         <td>{{ $payment->source === 'online' ? 'Online (Xendit)' : $payment->cashier->name }}</td>
                         <td><span
-                                class="pill {{ $payment->status === 'posted' ? 'pill-green' : 'pill-red' }}">{{ ucfirst($payment->status) }}</span>
+                                class="pill {{ $payment->reversalRequests->contains('status','pending') ? 'pill-amber' : ($payment->status === 'posted' ? 'pill-green' : 'pill-red') }}">{{ $payment->reversalRequests->contains('status','pending')?'Pending reversal approval':ucfirst($payment->status) }}</span>
                         </td>
-                        <td>@if(auth()->user()->hasRole('cashier', 'owner') && $payment->status === 'posted')
-                            <form class="reversal-inline" action="{{ route('reversals.request', $payment) }}" method="POST">
-                                @csrf<input required minlength="10" name="reason" placeholder="Reason (10+ chars)"
-                                    title="Explain why this payment should be reversed"><button class="link">Request
-                        Reversal</button></form>@endif
-                        </td>
+                        <td>@if(auth()->user()->hasRole('cashier','owner'))
+@if($payment->reversalRequests->contains('status','pending'))<span class="pill pill-amber">Pending reversal approval</span>
+@elseif($payment->status==='posted')<a class="btn secondary small" href="{{ route('reversals.create',$payment) }}">Reversal</a>
+@elseif($payment->replacement)<span>Corrected by {{ $payment->replacement->transaction_number }}</span>
+@elseif($payment->source!=='online' && $payment->reversalRequests->contains('status','approved'))<a class="btn primary small" href="{{ route('payments.correct',$payment) }}">Record corrected payment</a>@endif
+@endif</td>
                     </tr>
                 @empty<tr>
                         <td colspan="8" class="empty">No payments have been recorded.</td>
