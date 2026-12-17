@@ -75,10 +75,13 @@ class PropertyGroupingTest extends TestCase {
   $this->alpha->update(['property_type'=>'subdivision','block_count'=>2,'lots_per_block'=>2,'total_area'=>'100.00','barangay'=>'Lubogan','district'=>'Toril']);
   $payload=['buyer_id'=>$this->buyer->id,'property_project_id'=>$this->alpha->id,'block_number'=>'1','lot_number'=>'1','lot_area'=>'60.00','street_name'=>'Test Street','agreement_date'=>'2026-10-01','contract_amount'=>'250000.00','payment_type'=>'spot_cash','first_due_date'=>'2026-11-01'];
   $this->actingAs($this->owner)->post(route('accounts.store'),[...$payload,'block_number'=>'3'])->assertSessionHasErrors('block_number');
+  $this->post(route('properties.inventory.store',$this->alpha),['block'=>1,'first'=>1,'last'=>1,'area'=>'60','pricing'=>'fixed','rate'=>'250000'])->assertSessionHasNoErrors();
   $this->post(route('accounts.store'),$payload)->assertSessionHasNoErrors();
   $this->post(route('accounts.store'),$payload)->assertSessionHasErrors('lot_number');
-  $this->post(route('accounts.store'),[...$payload,'lot_number'=>'2'])->assertSessionHasErrors('lot_area');
-  $this->post(route('accounts.store'),[...$payload,'lot_number'=>'2','lot_area'=>'40'])->assertSessionHasNoErrors();
+  $this->post(route('properties.inventory.store',$this->alpha),['block'=>1,'first'=>2,'last'=>2,'area'=>'60','pricing'=>'fixed','rate'=>'250000'])->assertSessionHasErrors('first');
+  $this->post(route('properties.inventory.store',$this->alpha),['block'=>1,'first'=>2,'last'=>2,'area'=>'40','pricing'=>'fixed','rate'=>'250000'])->assertSessionHasNoErrors();
+  $this->post(route('accounts.store'),[...$payload,'lot_number'=>'2','lot_area'=>'60'])->assertSessionHasNoErrors();
+  $this->assertDatabaseHas('payment_accounts',['property_project_id'=>$this->alpha->id,'lot_number'=>'2','lot_area'=>40]);
  }
  public function test_buyer_sees_only_their_properties_and_cannot_reclassify_accounts():void {
   $this->account($this->alpha);

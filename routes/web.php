@@ -10,6 +10,7 @@ Route::middleware('guest')->group(function () {
 // Xendit calls this server-to-server: no session, no CSRF (see bootstrap/app.php). Security = callback token + API re-check.
 Route::post('/webhooks/xendit', [OnlinePaymentController::class, 'webhook'])->middleware('throttle:300,1')->name('webhooks.xendit');
 Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class])->group(function () {
+    Route::get('/logout', fn()=>redirect()->route('dashboard'));
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/profile', [ProfileController::class, 'edit'])->middleware('role:owner,admin,cashier,buyer')->name('profile.edit');
     Route::put('/profile/password', [ProfileController::class, 'changePassword'])->middleware('role:owner,admin,cashier,buyer')->name('profile.password');
@@ -27,12 +28,15 @@ Route::middleware(['auth', \App\Http\Middleware\RequirePasswordChange::class])->
     Route::middleware('role:admin,owner')->group(function () {
         Route::get('/buyers', [BuyerController::class, 'index'])->name('buyers.index');
         Route::get('/buyers/create', [BuyerController::class, 'create'])->name('buyers.create');
+        Route::get('/buyers/{buyer}/identity', [BuyerController::class, 'identityFile'])->name('buyers.identity');
         Route::get('/buyers/{buyer}', [BuyerController::class, 'show'])->name('buyers.show');
         Route::get('/employees', [EmployeeController::class, 'index'])->name('employees.index');
         Route::post('/employees', [EmployeeController::class, 'store'])->name('employees.store');
         Route::patch('/employees/{employee}/status', [EmployeeController::class, 'status'])->name('employees.status');
     });
     Route::middleware('role:owner,admin')->group(function () {
+        Route::get('/properties/{property}/inventory', [\App\Http\Controllers\LotInventoryController::class,'index'])->name('properties.inventory');
+        Route::post('/properties/{property}/inventory', [\App\Http\Controllers\LotInventoryController::class,'store'])->name('properties.inventory.store');
         Route::get('/properties/create', [PropertyProjectController::class, 'create'])->name('properties.create');
         Route::post('/properties', [PropertyProjectController::class, 'store'])->name('properties.store');
         Route::get('/properties/{property}/edit', [PropertyProjectController::class, 'edit'])->name('properties.edit');

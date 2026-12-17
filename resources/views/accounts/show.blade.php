@@ -15,7 +15,7 @@
                 href="{{ route('online-payments.create', $account) }}">Pay Online</a>@endif
             @if(auth()->user()->hasRole('cashier', 'owner') && $snapshot['outstanding_cents'] > 0)<a class="btn primary"
                 href="{{ route('payments.create', $account) }}">+
-            {{ auth()->user()->role === 'owner' ? 'Import Prior Payment' : 'Record Payment' }}</a>@endif</div>
+            Record Payment</a>@endif</div>
     </div>
     <div class="stat-grid three">
         <div class="stat-card">
@@ -45,8 +45,11 @@
                 </dd>
                 <dt>Payment type</dt>
                 <dd>{{ $account->payment_type === 'spot_cash' ? 'Spot Cash' : 'Monthly Installment' }}</dd>
-                <dt>Branch / Location</dt>
-                <dd>Toril</dd>
+                @if($account->payment_type==='installment')
+                <dt>Payment tenure</dt><dd>{{ number_format($account->installment_months) }} months</dd>
+                <dt>Monthly installment</dt><dd>₱{{ number_format((float)($account->schedules->firstWhere('kind','installment')?->amount ?? 0),2) }}</dd>
+                @endif
+                @if($account->down_payment>0)<dt>Agreed down payment</dt><dd>₱{{ number_format((float)$account->down_payment,2) }}</dd>@endif
                 <dt>Property / Subdivision</dt>
                 <dd>{{ $account->propertyProject?->name ?? 'Needs Property Assignment' }}</dd>
                 <dt>Lot</dt>

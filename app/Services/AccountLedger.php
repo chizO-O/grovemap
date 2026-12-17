@@ -46,7 +46,8 @@ class AccountLedger {
    $paidCents=0;
    foreach(Payment::where('payment_account_id',$account->id)->where('status','posted')->get(['amount']) as $row)$paidCents+=Money::cents($row->amount);
    $amount=Money::cents($values['amount']);$remaining=Money::cents($account->contract_amount)-$paidCents;
-   if($amount<=0 || $amount>$remaining)throw ValidationException::withMessages(['amount'=>'Payment must be positive and cannot exceed the outstanding balance.']);
+   if($amount<=0)throw ValidationException::withMessages(['amount'=>'Payment amount must be greater than zero.']);
+   if($amount>$remaining)throw ValidationException::withMessages(['amount'=>'The payment amount cannot exceed the outstanding balance of '.Money::peso(max(0,$remaining)).'.']);
    $payment=Payment::create([...$values,'payment_account_id'=>$account->id,'recorded_by'=>$cashierId,'status'=>'posted','normalized_or'=>$normalized,'posted_at'=>now()]);
    $payment->update(['transaction_number'=>'TXN-'.now()->format('Y').'-'.str_pad((string)$payment->id,6,'0',STR_PAD_LEFT)]);
    $unallocated=$amount;

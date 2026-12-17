@@ -40,10 +40,10 @@ class PaymentAccountController extends Controller {
   return view('accounts.index',compact('projects','overview','unassigned'));
  }
  public function create(Request $request){
-  $projects=PropertyProject::forToril()->where('active',true)->orderBy('name')->get();
+  $projects=PropertyProject::forToril()->where('active',true)->withCount('accounts')->withSum('accounts','lot_area')->orderBy('name')->get();
   return view('accounts.create',['buyers'=>Buyer::orderBy('full_name')->get(),
    'buyerId'=>$request->query('buyer_id'),'propertyId'=>$request->query('property_project_id'),
-   'projects'=>$projects]);
+   'projects'=>$projects,'inventory'=>DB::table('property_lots')->whereIn('property_project_id',$projects->pluck('id'))->get()->filter(fn($l)=>!PaymentAccount::where('property_project_id',$l->property_project_id)->where('lot_number',(string)$l->plot)->when($l->block,fn($q)=>$q->where('block_number',(string)$l->block))->exists())->values()]);
  }
  public function store(Request $request,ScheduleBuilder $builder){
   $data=$request->validate([
@@ -61,6 +61,7 @@ class PaymentAccountController extends Controller {
   $project=PropertyProject::forToril()->where('active',true)->findOrFail($data['property_project_id']);
   $data['project_name']=$project->name; // Compatibility with existing account data; project FK is authoritative.
   // A company-issued agreement/document number may not exist.
+  $data['contract_amount']=Money::decimal(Money::cents((string)$data['contract_amount']));
   $data['contract_reference']=trim((string)($data['contract_reference']??'')) ?: null;
   $data['down_payment']=Money::decimal(Money::cents((string)($data['down_payment']??'0')));
   if($data['payment_type']==='installment'){
@@ -73,7 +74,14 @@ class PaymentAccountController extends Controller {
   $account=DB::transaction(function()use($data,$request,$builder,$project){
    $locked=PropertyProject::lockForUpdate()->findOrFail($project->id);
    abort_unless($locked->active,422);
-   if(!$locked->property_type){$request->validate(['block_number'=>'required|string|max:60','street_name'=>'required|string|max:100','barangay'=>'required|string|max:100']);$data['city']='Davao City';$data['property_description']=implode(', ',array_filter([$data['street_name'],$data['barangay'],$data['city'],$data['property_description']??null]));}
+   if(!$locked->property_type){$data=array_replace($data,$request->validate(['block_number'=>'required|string|max:60','street_name'=>'required|string|max:100','barangay'=>'required|string|max:100']));$data['city']='Davao City';$data['property_description']=implode(', ',array_filter([$data['street_name'],$data['barangay'],$data['city'],$data['property_description']??null]));}
+   if($locked->property_type){
+    $data=\App\Services\PropertyCapacity::coordinates($locked,$data);
+    $lot=DB::table('property_lots')->where('property_project_id',$locked->id)->where('block',$locked->property_type==='single_lot'?0:(int)($data['block_number']??0))->where('plot',(int)$data['lot_number'])->first();
+    if(!$lot)throw \Illuminate\Validation\ValidationException::withMessages(['lot_number'=>'Configure this lot in the property inventory first.']);
+    $data['lot_area']=$lot->area;
+    if(Money::cents($data['contract_amount'])!==Money::cents($lot->price)&&$request->user()->role!=='owner')throw \Illuminate\Validation\ValidationException::withMessages(['contract_amount'=>'Only the Owner can authorize a different contract price.']);
+   }
    $data=\App\Services\PropertyCapacity::check($locked,$data);
    $account=PaymentAccount::create([...$data,'account_code'=>'ACC-'.Str::upper(Str::random(10)),'activated_at'=>today(),'created_by'=>$request->user()->id]);
    $builder->build($account);

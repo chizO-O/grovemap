@@ -7,7 +7,7 @@ use Illuminate\Validation\ValidationException;
 class ScheduleBuilder {
  public function build(PaymentAccount $account):void {
   $total=Money::cents($account->contract_amount);
-  $down=Money::cents($account->down_payment);
+  $down=Money::cents($account->down_payment ?? '0.00');
   if($total<=0 || $down<0 || $down>=$total)throw ValidationException::withMessages(['contract_amount'=>'Invalid contract or down payment amount.']);
   if($account->payment_type==='spot_cash'){
    $account->schedules()->create(['sequence'=>1,'due_date'=>$account->first_due_date->toDateString(),'amount'=>Money::decimal($total),'kind'=>'spot_cash']);return;

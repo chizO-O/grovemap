@@ -18,6 +18,10 @@ class PaymentWorkflowTest extends TestCase {
   $location=Location::create(['name'=>'Toril']);
   $this->project=PropertyProject::create(['location_id'=>$location->id,'name'=>'Sample Development Alpha','active'=>true]);
  }
+ private function identity():array {
+  \Illuminate\Support\Facades\Storage::fake('local');
+  return ['identity_type'=>'Passport','identity_number'=>'TEST-ID','identity_confirmed'=>'1','identity_file'=>\Illuminate\Http\UploadedFile::fake()->create('identity.pdf',10,'application/pdf')];
+ }
  private function account(string $amount='120000.00',string $type='installment',int $months=12,string $due='2026-01-15'):PaymentAccount {
   $a=PaymentAccount::create(['account_code'=>'A-'.Str::random(8),'buyer_id'=>$this->buyer->id,'location_id'=>Location::first()->id,'property_project_id'=>$this->project->id,
    'block_number'=>'3','lot_number'=>'12','contract_reference'=>'CON-'.Str::random(8),'agreement_date'=>'2025-12-01',
@@ -104,7 +108,7 @@ class PaymentWorkflowTest extends TestCase {
  public function test_owner_can_register_buyers_and_create_toril_payment_accounts():void {
   $this->actingAs($this->owner)->get(route('buyers.create'))->assertOk();
   $this->actingAs($this->owner)->post(route('buyers.store'),[
-   'first_name'=>'Toril','last_name'=>'Buyer','email'=>'toril-buyer@example.test','address_line_1'=>'Test Street','barangay'=>'Toril','province'=>'Davao del Sur','city'=>'Davao City','zip_code'=>'8025','phone'=>'09123456789',
+   ...$this->identity(),'first_name'=>'Toril','last_name'=>'Buyer','email'=>'toril-buyer@example.test','address_line_1'=>'Test Street','barangay'=>'Toril','province'=>'Davao del Sur','city'=>'Davao City','zip_code'=>'8025','phone'=>'09123456789',
   ])->assertRedirect();
   $buyer=Buyer::where('email','toril-buyer@example.test')->firstOrFail();
   $this->actingAs($this->owner)->get(route('accounts.create'))->assertOk();
@@ -120,7 +124,7 @@ class PaymentWorkflowTest extends TestCase {
  }
  public function test_new_buyers_receive_short_readable_codes():void {
   $this->actingAs($this->owner)->post(route('buyers.store'),[
-   'first_name'=>'Second','last_name'=>'Buyer','email'=>'second@example.test','address_line_1'=>'Test Street','barangay'=>'Toril','province'=>'Davao del Sur','city'=>'Davao City','zip_code'=>'8025','phone'=>'09123456789',
+   ...$this->identity(),'first_name'=>'Second','last_name'=>'Buyer','email'=>'second@example.test','address_line_1'=>'Test Street','barangay'=>'Toril','province'=>'Davao del Sur','city'=>'Davao City','zip_code'=>'8025','phone'=>'09123456789',
   ])->assertRedirect();
   $buyer=Buyer::where('email','second@example.test')->firstOrFail();
   $this->assertSame('BUY-'.str_pad((string)$buyer->id,4,'0',STR_PAD_LEFT),$buyer->buyer_code);
@@ -163,9 +167,35 @@ class PaymentWorkflowTest extends TestCase {
  public function test_owner_can_edit_buyer_and_activate_portal():void {
   $this->actingAs($this->owner)->get(route('buyers.edit',$this->buyer))->assertOk();
   $this->actingAs($this->owner)->put(route('buyers.update',$this->buyer),[
-   'first_name'=>'Updated','last_name'=>'Buyer','email'=>'one@example.test','address_line_1'=>'Test Street','barangay'=>'Toril','province'=>'Davao del Sur','city'=>'Davao City','zip_code'=>'8025','phone'=>'09123456789',
+   ...$this->identity(),'first_name'=>'Updated','last_name'=>'Buyer','email'=>'one@example.test','address_line_1'=>'Test Street','barangay'=>'Toril','province'=>'Davao del Sur','city'=>'Davao City','zip_code'=>'8025','phone'=>'09123456789',
   ])->assertRedirect();
   $this->assertSame('Updated Buyer',$this->buyer->fresh()->full_name);
+ }
+ public function test_buyer_identity_is_required_and_private():void {
+  $payload=['first_name'=>'Verified','last_name'=>'Buyer','email'=>'verified@example.test','address_line_1'=>'Test Street','barangay'=>'Toril','province'=>'Davao del Sur','city'=>'Davao City','zip_code'=>'8025','phone'=>'09123456789'];
+  $this->actingAs($this->owner)->post(route('buyers.store'),$payload)->assertSessionHasErrors('identity_file');
+  $this->post(route('buyers.store'),[...$payload,...$this->identity()])->assertSessionHasNoErrors();
+  $buyer=Buyer::where('email',$payload['email'])->firstOrFail();
+  $this->assertNotNull($buyer->identity_verified_at);
+  $this->get(route('buyers.identity',$buyer))->assertOk();
+  $this->actingAs($this->cashier)->get(route('buyers.identity',$buyer))->assertForbidden();
+ }
+ public function test_inventory_pricing_and_contract_snapshot():void {
+  $this->project->update(['property_type'=>'subdivision','block_count'=>2,'lots_per_block'=>4,'total_area'=>'500','barangay'=>'Toril','district'=>'Toril']);
+  $this->actingAs($this->secretary)->post(route('properties.inventory.store',$this->project),['block'=>1,'first'=>1,'last'=>2,'area'=>'100','pricing'=>'sqm','rate'=>'50'])->assertSessionHasNoErrors();
+  $payload=['buyer_id'=>$this->buyer->id,'property_project_id'=>$this->project->id,'block_number'=>'1','lot_number'=>'1','lot_area'=>'1','street_name'=>'Test Street','agreement_date'=>'2026-12-14','contract_amount'=>'4000','payment_type'=>'spot_cash','first_due_date'=>'2026-12-14'];
+  $this->post(route('accounts.store'),$payload)->assertSessionHasErrors('contract_amount');
+  $this->post(route('accounts.store'),[...$payload,'contract_amount'=>'5000'])->assertSessionHasNoErrors();
+  $this->assertDatabaseHas('payment_accounts',['lot_area'=>100,'contract_amount'=>5000]);
+  $this->post(route('properties.inventory.store',$this->project),['block'=>1,'first'=>1,'last'=>1,'area'=>'100','pricing'=>'fixed','rate'=>'6000'])->assertSessionHasErrors('first');
+  $this->actingAs($this->owner)->post(route('accounts.store'),[...$payload,'lot_number'=>'2'])->assertSessionHasNoErrors();
+  $this->assertDatabaseHas('payment_accounts',['lot_number'=>'2','contract_amount'=>4000]);
+ }
+ public function test_staff_logout_uses_post():void {
+  foreach([$this->owner,$this->secretary,$this->cashier] as $user){
+   $this->actingAs($user)->post(route('logout'))->assertRedirect(route('login'));
+   $this->assertGuest();
+  }
  }
  public function test_seed_only_creates_toril():void {
   \Illuminate\Support\Facades\Artisan::call('db:seed');
@@ -218,5 +248,29 @@ class PaymentWorkflowTest extends TestCase {
   $this->actingAs($this->owner)->get(route('audit.show',$log))->assertOk()->assertSee('Verified original receipt');
   $this->get(route('audit.show',[$log,'dialog'=>1]))->assertOk()->assertSee('Verified original receipt')->assertDontSee('<!doctype html>',false);
   $this->get(route('audit.index'))->assertOk()->assertSee('id="audit-dialog"',false);
+ }
+ public function test_existing_configured_property_accepts_second_distinct_plot():void {
+  $this->project->update(['property_type'=>'subdivision','block_count'=>2,'lots_per_block'=>4,'total_area'=>'500.00','barangay'=>'Toril','district'=>'Toril','city'=>'Davao City']);
+  $this->actingAs($this->secretary)->post(route('properties.inventory.store',$this->project),['block'=>1,'first'=>1,'last'=>2,'area'=>'100','pricing'=>'fixed','rate'=>'5000'])->assertSessionHasNoErrors();
+  $payload=['buyer_id'=>$this->buyer->id,'property_project_id'=>$this->project->id,'block_number'=>'1','lot_number'=>'1','lot_area'=>'100.00','street_name'=>'Test Street','agreement_date'=>'2026-12-14','contract_amount'=>'5000.00','payment_type'=>'spot_cash','first_due_date'=>'2026-12-14'];
+  $this->actingAs($this->secretary)->post(route('accounts.store'),$payload)->assertRedirect()->assertSessionHasNoErrors();
+  $this->post(route('accounts.store'),[...$payload,'lot_number'=>'2'])->assertRedirect()->assertSessionHasNoErrors();
+  $this->post(route('accounts.store'),$payload)->assertSessionHasErrors('lot_number');
+  $this->assertDatabaseCount('payment_accounts',2);
+  $this->get(route('accounts.create'))->assertOk()->assertSee('Customer details')->assertSee('Property details')->assertSee('Payment details');
+ }
+ public function test_incomplete_property_capacity_returns_validation_error():void {
+  $this->project->update(['property_type'=>'subdivision','block_count'=>2,'lots_per_block'=>4,'total_area'=>null]);
+  $this->actingAs($this->secretary)->post(route('accounts.store'),['buyer_id'=>$this->buyer->id,'property_project_id'=>$this->project->id,'block_number'=>'1','lot_number'=>'1','lot_area'=>'100','street_name'=>'Test Street','agreement_date'=>'2026-12-14','contract_amount'=>'5000.00','payment_type'=>'spot_cash','first_due_date'=>'2026-12-14'])->assertSessionHasErrors('property_project_id');
+  $this->assertDatabaseCount('payment_accounts',0);
+ }
+ public function test_new_owner_payment_is_regular_and_cannot_exceed_balance():void {
+  $a=$this->account('5000.00','spot_cash');
+  $this->actingAs($this->owner)->get(route('payments.create',$a))->assertOk()->assertDontSee('Historical entry type');
+  $data=['paid_at'=>today()->toDateString(),'amount'=>'5,000.01','method'=>'Cash','reference_number'=>'CURRENT-01','idempotency_key'=>(string)Str::uuid(),'entry_type'=>'historical'];
+  $this->post(route('payments.store',$a),$data)->assertSessionHasErrors('amount');
+  $this->assertDatabaseCount('payments',0);
+  $this->post(route('payments.store',$a),[...$data,'amount'=>'5,000.00'])->assertRedirect()->assertSessionHasNoErrors();
+  $this->assertDatabaseHas('payments',['reference_number'=>'CURRENT-01','entry_type'=>'regular']);
  }
 }

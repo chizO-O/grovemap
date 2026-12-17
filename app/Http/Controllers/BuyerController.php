@@ -22,6 +22,7 @@ class BuyerController extends Controller {
  public function create(){return view('buyers.create');}
  public function store(Request $request){
   $data=$this->details($request);
+  $data=array_merge($data,$this->identity($request));
   if($request->boolean('create_login'))$request->validate(['email'=>'required|email|unique:users,email']);
   $password=null;
   $buyer=DB::transaction(function()use($request,$data,&$password){
@@ -57,6 +58,7 @@ class BuyerController extends Controller {
  public function edit(Buyer $buyer){return view('buyers.create',compact('buyer'));}
  public function update(Request $request,Buyer $buyer){
   $data=$this->details($request);
+  $data=array_merge($data,$this->identity($request,$buyer));
   $password=null;
   DB::transaction(function()use($buyer,$data,$request,&$password){
    $buyer=Buyer::query()->lockForUpdate()->findOrFail($buyer->id);
@@ -70,6 +72,14 @@ class BuyerController extends Controller {
    }
    $buyer->update($data);
   });if($password)session()->flash('new_login','Buyer login: '.$data['email'].' | Temporary password (displayed once): '.$password);return redirect()->route('buyers.show',$buyer)->with('success','Buyer contact details updated.');
+ }
+ public function identityFile(Buyer $buyer){abort_unless($buyer->identity_path,404);return \Illuminate\Support\Facades\Storage::disk('local')->download($buyer->identity_path,'buyer-identification');}
+ private function identity(Request $request,?Buyer $buyer=null):array {
+  if($buyer?->identity_verified_at && !$request->hasFile('identity_file') && !$request->filled('identity_number'))return [];
+  $data=$request->validate(['identity_type'=>'required|in:National ID,Passport,Driver License,UMID,Postal ID,PRC ID,Voter ID,Other','identity_number'=>'required|string|max:100','identity_file'=>'required|file|mimes:jpg,jpeg,png,pdf|max:5120','identity_confirmed'=>'accepted']);
+  $path=$request->file('identity_file')->store('buyer-identification','local');
+  if(!$path)throw \Illuminate\Validation\ValidationException::withMessages(['identity_file'=>'Unable to save identification.']);
+  return ['identity_type'=>$data['identity_type'],'identity_number'=>$data['identity_number'],'identity_path'=>$path,'identity_verified_at'=>now(),'identity_verified_by'=>$request->user()->id];
  }
  private function details(Request $request):array {
   $request->merge(['phone'=>preg_replace('/[\s-]+/','',(string)$request->input('phone'))]);

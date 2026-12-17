@@ -1,0 +1,7 @@
+@extends('layouts.app')
+@section('title','Lot inventory')
+@section('content')
+<a class="btn secondary" href="{{ route('properties.show',$property) }}">Back</a><h1>{{ $property->name }} — Lot inventory</h1>
+<section class="panel pad"><h2>Configure lots individually or in bulk</h2><form method="POST" novalidate action="{{ route('properties.inventory.store',$property) }}">@csrf<div class="form-grid"><label class="field-label">Block (0 for single lot property)<input name="block" value="{{ old('block',$property->property_type==='single_lot'?0:1) }}"></label><label class="field-label">First plot<input name="first" value="{{ old('first',1) }}"></label><label class="field-label">Last plot<input name="last" value="{{ old('last',1) }}"></label><label class="field-label">Area per lot (sqm)<input name="area" data-money></label><label class="field-label">Pricing method<select name="pricing"><option value="fixed">Fixed price</option><option value="sqm">Price per sqm</option></select></label><label class="field-label">Price / rate (₱)<input name="rate" data-money></label></div><button class="btn primary">Save lot specifications</button></form></section>
+<section class="panel pad"><div class="table-scroll"><table><thead><tr><th>Block</th><th>Plot</th><th>Area</th><th>Price</th></tr></thead><tbody>@foreach($lots as $lot)<tr><td>{{ $lot->block ?: '—' }}</td><td>{{ $lot->plot }}</td><td>{{ number_format($lot->area,2) }}</td><td>₱{{ number_format($lot->price,2) }}</td></tr>@endforeach</tbody></table></div>{{ $lots->links() }}</section>
+@endsection

@@ -2,9 +2,9 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="csrf-token" content="{{ csrf_token() }}"><title>@yield('title','Dashboard') | GroveMAP</title>
 @if(file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot'))) @vite(['resources/css/app.css']) @endif
-<link rel="stylesheet" href="{{ asset('assets/grovemap.css').'?v=5' }}">
+<link rel="stylesheet" href="{{ asset('assets/grovemap.css').'?v=6' }}">
 <script src="{{ asset('assets/password-visibility.js') }}" defer></script>
-<script src="{{ asset('assets/grovemap-ui.js').'?v=5' }}" defer></script>
+<script src="{{ asset('assets/grovemap-ui.js').'?v=6' }}" defer></script>
 </head><body class="app-body">
 <div class="shell">
 <button class="drawer-backdrop" hidden aria-label="Close navigation"></button><aside class="sidebar" id="site-navigation"><div class="brand"><div class="brand-mark">✦</div><div><strong>Grove<span>MAP</span></strong><small>SGRE · Toril Branch</small></div></div>
@@ -25,7 +25,7 @@
 <a class="nav-link {{ request()->routeIs('profile.*')?'selected':'' }}" href="{{ route('profile.edit') }}"><span>⚙</span> My Profile</a></nav><div class="sidebar-bottom"><div class="side-help"> <strong>Payment monitoring</strong><p>Property sales and purchase agreements are handled outside GroveMAP.</p></div></div></aside>
 <div class="main-area"><header class="topbar"><button class="drawer-toggle" aria-label="Open navigation" aria-controls="site-navigation" aria-expanded="false">☰</button><strong class="mobile-brand">GroveMAP</strong><div class="breadcrumb">SGRE Marketing — Toril <span>/</span> @yield('title','Dashboard')</div>
 <div class="top-user"><div class="user-avatar">{{ strtoupper(substr(auth()->user()->name,0,1)) }}</div><div class="user-label"><strong>{{ auth()->user()->name }}</strong><small>{{ match(auth()->user()->role){'owner'=>'Administrator','admin'=>'Manager / Secretary',default=>ucfirst(auth()->user()->role)} }}</small></div>
-<form novalidate action="{{ route('logout') }}" method="POST" data-confirm="Sign out of GroveMAP?">@csrf<button class="logout-btn" title="Log out">↪</button></form></div></header>
+<form novalidate action="{{ route('logout') }}" method="POST" data-confirm="Sign out of GroveMAP?">@csrf<button type="submit" class="logout-btn" title="Log out">↪</button></form></div></header>
 <main class="content"><div class="content-wrap">
 @include('components.toasts')
 @yield('content')

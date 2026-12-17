@@ -78,3 +78,9 @@ a.stat-card,a.mini-stat{cursor:pointer;transition:border-color .15s,box-shadow .
 @media(max-width:520px){#audit-dialog[open]{padding:14px;}#audit-dialog-content .panel.pad{padding:12px;}#audit-dialog-content .details{grid-template-columns:minmax(90px,1fr) minmax(0,1.5fr);}}
 
 .pill-amber{background:#ffedd5;color:#9a3412}.content-wrap > .btn.small:first-of-type{margin-bottom:16px}
+
+#buyer-preview,#property-preview{background:#f1f7f4;padding:16px;border-radius:9px;margin:0 0 20px;}
+#buyer-preview[hidden],#property-preview[hidden]{display:none;}
+.field-error:empty{display:none;}
+
+body{font-size:15px} table td{font-size:14px;line-height:1.55} table th{font-size:13px} .field-label,.btn{font-size:14px} input,select,textarea{font-size:15px} .tiny,.muted.tiny{font-size:13px} .panel h2{font-size:19px} .details dt,.details dd{font-size:15px} #confirm-dialog{position:fixed;inset:0;margin:auto;width:min(480px,calc(100% - 24px));height:fit-content;border-radius:16px}
