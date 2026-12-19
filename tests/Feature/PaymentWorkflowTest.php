@@ -191,6 +191,13 @@ class PaymentWorkflowTest extends TestCase {
   $this->actingAs($this->owner)->post(route('accounts.store'),[...$payload,'lot_number'=>'2'])->assertSessionHasNoErrors();
   $this->assertDatabaseHas('payment_accounts',['lot_number'=>'2','contract_amount'=>4000]);
  }
+ public function test_inventory_accepts_formatted_amounts():void {
+  $this->project->update(['property_type'=>'subdivision','block_count'=>2,'lots_per_block'=>4,'total_area'=>'5000','barangay'=>'Toril','district'=>'Toril']);
+  $payload=['block'=>1,'first'=>1,'last'=>1,'area'=>'1,000.00','pricing'=>'fixed','rate'=>'100,000.00'];
+  $this->actingAs($this->owner)->post(route('properties.inventory.store',$this->project),$payload)->assertSessionHasNoErrors();
+  $this->assertDatabaseHas('property_lots',['property_project_id'=>$this->project->id,'block'=>1,'plot'=>1,'area'=>1000,'price'=>100000]);
+  $this->post(route('properties.inventory.store',$this->project),[...$payload,'rate'=>'10,00'])->assertSessionHasErrors('rate');
+ }
  public function test_staff_logout_uses_post():void {
   foreach([$this->owner,$this->secretary,$this->cashier] as $user){
    $this->actingAs($user)->post(route('logout'))->assertRedirect(route('login'));

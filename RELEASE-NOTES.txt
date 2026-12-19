@@ -1,0 +1,191 @@
+Revision 3: exam rubric alignment; shared validation, guarded core CRUD, branch-scoped search, sanitized API exceptions, generated signing key, login throttle and local acceptance checks. See FINAL-EXAM-RUBRIC.md.
+
+Revision 2: all current report/evidence export actions now save PDF only.
+Historical release notes below refer to earlier versions.
+
+iMPrints Printing-Services CRM - Final Delivery
+===============================================
+
+LAB EXAM 2 REFINEMENT (PHASES 2-8) - 2026-12-06
+===============================================
+Build: not compiled when these notes were written. Run `dotnet build iMPrints.sln` and record the result here.
+No new database migration. API routes unchanged.
+
+Structure and naming
+- LegacyModuleModels.cs removed; one <Module>Model.cs per module (10 new files).
+- PlatformManagementDtos.cs split into SubscriptionManagementDtos.cs and UserManagementDtos.cs (one DTO file per module).
+- SeedLegacyDemoDataAsync renamed SeedBaseDemoDataAsync; "Legacy provider" wording replaced.
+
+Designer files
+- AuditLogForm, BranchManagementForm and PrintOrderManagementForm now declare their controls in their own .Designer.cs.
+- PrintOrderManagementForm lambdas became named handlers; data-driven dropdowns are filled in the constructor.
+- KpiTile is owner-drawn, so its designer holds base properties only (commented).
+
+Dashboard
+- KpiTile redrawn: tinted gradients, shadow, hover, large value, delta chip, sparkline, gauges (at least two tiles).
+- New ChartCard component (+ designer); six large cards in a responsive scrolling page with distinct chart types and accents.
+- Chart points carry their data (DataPoint.Tag), fixing wrong-point lookups on stacked series; wheel scrolling over charts.
+- UiTheme: card accents, rounded-rectangle and shadow helpers, chart fonts of 9 pt or more, soft dashed grid.
+
+Insight dialog and drilldown
+- Fixed: Export CSV, Create Retention Action and Close were not wired to any handler (events now in the designer).
+- Fixed: clicking a G6 segment returned an empty report (label "Category - Band" is now parsed).
+- Chart-point clicks return that point's rows, totals and value (SelectionValue); KPI drilldowns end in the tile's own value, formatted like the tile.
+- R2 now reports total revenue; R5 uses the same 25-customer population as KPI_CUSTOMER_INACTIVITY / G5.
+- Reconciled / Does not reconcile banner; Table / Graph toggle; Retry on load failure; CSV formula-injection guard.
+- Create Retention Action pre-fills problem, solution, reason, KPI and evidence.
+
+Date filter
+- Inline validation (From <= To, To not in the future, 5-year maximum), highlighted quick range, active-range header with comparison period.
+- Request token prevents stale responses; failed loads show a banner with Retry; empty and one-day ranges handled.
+- API: To date in the future and From before 2000 rejected; monthly buckets clamped to the selected range.
+
+Retentions and Promotions
+- Lifecycle enforced server-side: Planned -> Approved -> Sent -> Converted / Closed; Send requires Approved; Converted requires an outcome.
+- Sent, Converted and Closed actions are locked (outcome and status only).
+- Change reason (>= 10 chars) required to edit a retention's documentation or any promotion; promotion deletion requires a reason and is audited.
+- Action types, channels, promotion code format and discount type validated; BI evidence must be valid JSON.
+- New buttons: Approve, Mark Converted, Close, View BI evidence (both tabs).
+
+Documentation
+- README (folder tree, module map, KPI / graph catalogues, BI -> Action -> Reason, demo script), QA-CHECKLIST sections 11-16, this file.
+
+Date: 2026-12-02
+
+LAB EXAM 2 UPDATE — 2026-12-03
+==============================
+Build: dotnet build iMPrints.sln -> Build succeeded, 0 warnings, 0 errors.
+Tenant migration: 20261202165807_AddRetentionPromotionBiDetails.
+
+Backend
+- api/dashboard accepts from/to (ISO yyyy-MM-dd); default = current month; from<=to validated;
+  range capped at 5 years; invalid input returns HTTP 400 with a clear message.
+- Previous equal-length period is computed for KPI deltas and sparklines.
+- New GET api/dashboard/drilldown?code=&kind=K|G|R&key=&from=&to= returns a typed DTO
+  (columns, rows, totals, formula text, source tables, row count, support chart points).
+- RetentionAction +ProblemStatement/SolutionStatement/ExpectedOutcome;
+  Promotion +Problem/Solution/TriggerKpiCode/BiEvidenceJson/ReasonText; EF max-length config;
+  SyncId/UpdatedAt/sync-outbox pattern preserved.
+- PromotionsRetentionsManagementController (route api/retention-actions unchanged):
+  GET, GET{id}, POST, PUT{id}, DELETE{id}?reason=, POST{id}/send; new api/promotions
+  GET, GET{id}, POST, PUT{id}, DELETE{id}; server-side validation and audit on every change.
+- UserManagementController (api/users): GET, POST, PUT{id}, DELETE{id} (deactivate).
+- SubscriptionManagementController (api/subscriptions): GET, GET{id}, PUT{id}, POST{id}/activate.
+- DTOs split into per-module files under Domain/Dtos; PhaseN DTO files removed.
+- Idempotent SeedBiImprovementDataAsync: five months of historical orders/maintenance, extra leads,
+  four documented retention actions and three documented promotions.
+
+WinForms
+- ReportingAnalyticsForm replaces the old Command Center: filter bar (From/To, Apply, Reset,
+  This Month / Last 30 Days / This Quarter / This Year), six KpiTile controls (gauge on Equipment
+  Uptime and Lead Conversion, delta chip vs previous period, sparkline), six large distinct charts
+  (SplineArea, Doughnut, horizontal Bar, Funnel, Bubble, StackedColumn), six drillable report rows.
+- InsightDialog redesigned with Analysis / Data Report (grid + totals row + supporting chart +
+  CSV export) / How computed (source tables, filters, formula, row count) / Action tabs;
+  Create Retention Action pre-fills the BI evidence.
+- PromotionsRetentionsManagementForm: Retention Actions and Promotions tabs, grids with search and
+  status filter, Add/Edit/Delete/Refresh, details panel (Problem -> Solution -> Reason -> BI evidence
+  -> Status -> Outcome), validation-gated editors, suggested problem/solution draft, impact chart.
+- UserManagementForm + UserEditForm; SubscriptionManagementForm + SubscriptionEditForm.
+- Restructure: the Controls/ folder was removed; every module screen is a borderless hosted Form
+  (+ .Designer.cs) under Forms/; view models under Models/; class/file names renamed to the module
+  names; API routes unchanged; PlaceholderControl removed.
+- MainForm.SetContent calls Show() on every hosted TopLevel=false form. A child Form added with
+  Controls.Add alone stays invisible (IsHandleCreated=false, Visible=false); the old UserControls
+  rendered without Show(), so the conversion required this call. Without it the content panel
+  appeared blank even though the sidebar and header rendered.
+
+Docs
+- README.md: module map (controller / form / model / route) and folder tree.
+- QA-CHECKLIST.md: sections 11-16 cover tiles, date filter, insight tabs/CSV, retention/promotion
+  CRUD, naming restructure and pass criteria.
+- iMPrints.Api.http: samples for ranged dashboard, drilldown, retention/promotion CRUD, users and
+  subscriptions.
+
+START (Visual Studio)
+---------------------
+1. Unzip the folder, then open iMPrints.sln in Visual Studio. Do NOT use "Open Folder".
+2. Wait for NuGet restore.
+3. Optional fresh demo: delete iMPrints_Platform, iMPrints_TenantA, iMPrints_TenantB and
+   iMPrints_TenantC in SQL Server Object Explorer.
+4. Set multiple startup projects: iMPrints.Api = Start (first), iMPrints.WinForms = Start. Press F5.
+5. The API listens on http://localhost:5080. In a browser that URL shows an API status page;
+   the CRM itself is the WinForms window. Use http://localhost:5080/health to check the API.
+
+START (command line)
+--------------------
+   dotnet build iMPrints.sln
+   dotnet run --project iMPrints.Api --urls http://localhost:5080
+   start iMPrints.WinForms\bin\Debug\net481\iMPrints.WinForms.exe
+
+QUICK DEMO WITHOUT VISUAL STUDIO
+--------------------------------
+   Unzip iMPrints_Runnable.zip and double-click RUN-iMPrints.cmd.
+   STOP-iMPrints.cmd closes the API and the CRM.
+
+DEMO LOGINS (password for all: Password123!)
+--------------------------------------------
+superadmin                         Platform        Subscription / Audit / User Management
+admin, manager, staff              Tenant A Basic  Orders, customers, inquiries, returns, follow-up
+adminb, managerb, staffb           Tenant B Analytics  Basic + BI Command Center, leads, retentions, inventory, equipment
+adminc, branchc, managerc, staffc  Tenant C Enterprise  Everything + Branch Management
+
+WHAT IS INCLUDED
+----------------
+- Native WinForms UI (views) + ASP.NET Core API (controllers) + EF Core infrastructure + shared Domain models.
+- Multi-tenant databases: Platform, Tenant A, Tenant B, Tenant C.
+- Roles: SuperAdmin, AdminOwner, Branch, Manager, Staff.
+- Tier gating: Basic / Analytics / Enterprise enforced in API and sidebar.
+- Cloud-first routing with LocalDB offline fallback and SyncOutbox write queue.
+- Super Admin tenant/subscription/audit management.
+- Print Orders, Customers, Inquiries, Returns & Feedback, Follow-ups, Leads & Pipeline,
+  Promotions & Retentions, Product & Inventory, Equipment and Branch Management.
+- Full CRUD for Customers, Inquiries, Leads, Follow-ups, Returns & Feedback, Print Orders,
+  Inventory and Equipment. Inventory/Equipment use designer forms, duplicate-code validation,
+  and an equipment delete guard (set status to Retired when maintenance/print history exists).
+- Idempotent demo seeding: all six BI graphs, inventory/equipment rows and retention
+  candidates are populated on fresh and existing databases without duplicating records.
+- BI Command Center: exactly 6 KPI cards, exactly 6 clickable graphs (G1-G6) with point-level
+  descriptions/business implications, and 6 data-backed reports (R1-R6).
+- Each KPI is aligned one-to-one with a graph, so the card value reconciles with the chart data.
+- Point-level interactions: hover shows a hand cursor/tooltip; clicking a bar/slice/line marker
+  opens a modal titled with that exact point and its own description, implication and drilldown.
+- BI-driven retention actions require a documented reason (20+ characters), offer a factual
+  suggested reason, and save the reason + BI evidence + KPI code + correlation id to the Audit Log.
+- Shared cobalt/slate theme (UiTheme) and DataGridView guard (GridHelper) across every module.
+- Every module is its own borderless hosted Form loaded dynamically into the main panel, so views
+  never overlap.
+
+VERIFIED BEFORE PACKAGING
+-------------------------
+- dotnet build iMPrints.sln -c Debug   : Build succeeded, 0 warnings, 0 errors.
+- dotnet build iMPrints.sln -c Release : Build succeeded, 0 warnings, 0 errors.
+- API suite: 41/41 checks passed (health, all demo logins, tier gating, 6 KPIs / 6 graphs /
+  6 reports, KPI-to-graph reconciliation, inventory/equipment CRUD, equipment delete guard,
+  20-character retention reason, retention audit evidence, dashboard snapshots).
+- WinForms smoke test: Analytics sidebar (11 modules, no Branch Management), Basic sidebar
+  (6 modules, no Reporting), Enterprise sidebar (12 modules + Branch Management), six charts
+  rendered, inventory grid (6 seeded rows), equipment grid (4 seeded rows).
+- Chart-point click suite: 12/12 checks passed with real mouse input - G5 point opens
+  "Insight - Customer Recency (Inactivity) - Grace Tan", point-specific description shown,
+  Create Retention Action enabled, Save disabled until a 20+ character reason is entered.
+- API root returns HTTP 200 status page; /health returns { "status": "ok" }.
+
+CONFIGURATION / SECRETS
+-----------------------
+No real credentials are embedded. appsettings.json contains LocalDB strings plus empty cloud
+placeholders and a JWT placeholder key. Put real cloud connection strings and JWT key in
+appsettings.json or .NET user secrets before production use. Tenant B and C are local-only
+demos until TenantBCloud / TenantCCloud are configured. The runnable package deliberately
+leaves cloud strings blank and runs in offline-local mode.
+
+TROUBLESHOOTING
+---------------
+- If the browser shows 404 at http://localhost:5080, the running API is an older build. Stop
+  iMPrints.Api, rebuild the solution, then start the API again.
+- If the WinForms login cannot connect, wait for the API to finish migrating/seeding, then
+  retry. STOP-iMPrints.cmd followed by RUN-iMPrints.cmd restarts both cleanly.
+- LocalDB is required for both the source and runnable packages.
+- Blank white content panel after login (sidebar/header render but no module content): the running
+  exe was built before the hosted-form Show() fix. Rebuild (dotnet build iMPrints.sln) and restart
+  iMPrints.WinForms.exe; ensure the API on http://localhost:5080 is running before login.

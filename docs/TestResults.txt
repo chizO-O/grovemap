@@ -1,0 +1,86 @@
+﻿iMPrints | 2026-12-13T00:10:07 | SDK 11.0.100
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  iMPrints.Domain -> C:\Users\Edoy\iMPrints_Crm\iMPrints.Domain\bin\Debug\netstandard2.0\iMPrints.Domain.dll
+  iMPrints.WinForms -> C:\Users\Edoy\iMPrints_Crm\iMPrints.WinForms\bin\Debug\net481\iMPrints.WinForms.exe
+  iMPrints.Infrastructure -> C:\Users\Edoy\iMPrints_Crm\iMPrints.Infrastructure\bin\Debug\net10.0\iMPrints.Infrastructure.dll
+  iMPrints.Api -> C:\Users\Edoy\iMPrints_Crm\iMPrints.Api\bin\Debug\net10.0\iMPrints.Api.dll
+  iMPrints.Checks -> C:\Users\Edoy\iMPrints_Crm\tests\iMPrints.Checks\bin\Debug\net10.0\iMPrints.Checks.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:00.46
+  iMPrints.Domain -> C:\Users\Edoy\iMPrints_Crm\iMPrints.Domain\bin\Release\netstandard2.0\iMPrints.Domain.dll
+  iMPrints.WinForms -> C:\Users\Edoy\iMPrints_Crm\iMPrints.WinForms\bin\Release\net481\iMPrints.WinForms.exe
+  iMPrints.Infrastructure -> C:\Users\Edoy\iMPrints_Crm\iMPrints.Infrastructure\bin\Release\net10.0\iMPrints.Infrastructure.dll
+  iMPrints.Api -> C:\Users\Edoy\iMPrints_Crm\iMPrints.Api\bin\Release\net10.0\iMPrints.Api.dll
+  iMPrints.Checks -> C:\Users\Edoy\iMPrints_Crm\tests\iMPrints.Checks\bin\Release\net10.0\iMPrints.Checks.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:02.30
+PASS Undefined rate
+PASS Interpolated percentile
+PASS Single order
+PASS Maker cannot approve
+PASS Schedule bounds
+PASS Six KPI results
+PASS Six chart families
+PASS KPI_FULFILLMENT
+PASS KPI_AOV
+PASS KPI_QUOTE
+PASS KPI_RETENTION
+PASS KPI_LEAD_CONVERSION
+PASS KPI_REDEMPTION
+PASS Box median
+PASS Histogram population
+PASS Revenue growth
+PASS First-ever acquisition
+PASS Lost excluded from funnel
+PASS Source counts reconcile
+PASS Branch lead guard
+PASS No activity
+PASS Histogram overlay avoids double counting
+PASS Box sample avoids double counting
+PASS Zero baseline has no growth rate
+PASS Unauthenticated /api/dashboard
+PASS Unauthenticated /api/dashboard/drilldown?code=G1
+PASS Unauthenticated /api/dashboard/reports/R1
+PASS Unauthenticated /api/dashboard/orders/1
+PASS Unauthenticated /api/dashboard/leads/1
+PASS Unauthenticated /api/printorders/quotes
+PASS Unauthenticated /api/retention-actions/analysis/promotion/1
+TenantDbContext
+No changes have been made to the model since the last migration.
+PlatformDbContext
+No changes have been made to the model since the last migration.
+PASS API startup, health 200 and dashboard 401
+EditorLayout
+PASS Promotion new=True size=920 720
+PASS Promotion new=True size=700 540
+PASS Promotion new=True size=1210 810
+PASS Promotion new=False size=920 720
+PASS Promotion new=False size=700 540
+PASS Promotion new=False size=1210 810
+PASS Retention new=True size=920 720
+PASS Retention new=True size=700 540
+PASS Retention new=True size=1210 810
+PASS Retention new=False size=920 720
+PASS Retention new=False size=700 540
+PASS Retention new=False size=1210 810
+Smoke
+PASS native login window
+PASS order tab construction
+PASS snapshot point to records and back
+PASS snapshot summary to derivation
+Charts
+PASS BoxPlot
+PASS Histogram
+PASS Line
+PASS Area
+PASS Funnel
+PASS StackedBar

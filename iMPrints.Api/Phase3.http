@@ -1,0 +1,70 @@
+@baseUrl = http://localhost:5080
+@managerbToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJpTVByaW50cy5XaW5Gb3JtcyIsImlzcyI6ImlNUHJpbnRzLkFwaSIsImV4cCI6MTc5NzAwMjY1NCwidWlkIjoiMiIsInVzZXJuYW1lIjoibWFuYWdlcmIiLCJmdWxsbmFtZSI6IkJlbiBSYW1vcyIsInJvbGUiOiJNYW5hZ2VyIiwidGVuYW50IjoiVEVOQU5UQiIsInRpZXIiOiJBbmFseXRpY3MiLCJicmFuY2giOiIiLCJpYXQiOjE3OTY5NzM4NTQsIm5iZiI6MTc5Njk3Mzg1NH0.djas7OpF9_-9IRq1d303ic5t6xB4MhKMIMJyiqY3rjA
+@adminbToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJpTVByaW50cy5XaW5Gb3JtcyIsImlzcyI6ImlNUHJpbnRzLkFwaSIsImV4cCI6MTc5NzAwMTM1NCwidWlkIjoiMSIsInVzZXJuYW1lIjoiYWRtaW5iIiwiZnVsbG5hbWUiOiJCaWFuY2EgQ3J1eiIsInJvbGUiOiJBZG1pbk93bmVyIiwidGVuYW50IjoiVEVOQU5UQiIsInRpZXIiOiJBbmFseXRpY3MiLCJicmFuY2giOiIiLCJpYXQiOjE3OTY5NzI1NTQsIm5iZiI6MTc5Njk3MjU1NH0.rnHo8cjEBRDsx9Tb7iXvSgUpAuryw9C3P91qQU0dY3k
+@promotionId = 4
+@retentionId = 5
+
+### P3-01 Manager proposes loyalty promotion (200)
+POST {{baseUrl}}/api/promotions
+Authorization: Bearer {{managerbToken}}
+Content-Type: application/json
+
+{
+  "code": "LOYALTY26", "name": "Second purchase offer", "discountType": "Percent", "value": 10,
+  "targetSegment": "AllCustomers", "validFrom": "2026-12-11", "validTo": "2026-12-31",
+  "problem": "Only three of five customers have repeated purchases.",
+  "solution": "Offer a discount to encourage a second purchase.",
+  "reasonText": "Encourage repeat purchases based on the observed repeat customer rate.",
+  "basisType": "KPI", "basisKey": "KPI_REPEAT_CUSTOMER_RATE", "evidenceFrom": "2026-08-01", "evidenceTo": "2026-12-03"
+}
+
+### P3-02 Manager cannot approve (403)
+POST {{baseUrl}}/api/promotions/{{promotionId}}/approve
+Authorization: Bearer {{managerbToken}}
+Content-Type: application/json
+
+{"reason":"Reviewed the supporting evidence."}
+
+### P3-03 Owner approves (200 PendingSync locally)
+POST {{baseUrl}}/api/promotions/{{promotionId}}/approve
+Authorization: Bearer {{adminbToken}}
+Content-Type: application/json
+
+{"reason":"Reviewed the supporting evidence."}
+
+### P3-04 Inspect original evidence
+GET {{baseUrl}}/api/promotions/{{promotionId}}
+Authorization: Bearer {{adminbToken}}
+
+### P3-05 Manager proposes customer retention
+POST {{baseUrl}}/api/retention-actions
+Authorization: Bearer {{managerbToken}}
+Content-Type: application/json
+
+{
+  "customerId": 3, "actionType": "Loyalty", "channel": "Call",
+  "problemStatement": "Customer has not purchased for fifteen days.",
+  "solutionStatement": "Offer a personalized loyalty follow-up.",
+  "expectedOutcome": "Encourage another purchase.",
+  "reason": "Customer has significant lifetime value and merits a loyalty follow-up.",
+  "startDate": "2026-12-11", "endDate": "2026-12-31",
+  "basisType": "Graph", "basisKey": "G5", "evidencePointKey": "3", "evidenceFrom": "2026-08-01", "evidenceTo": "2026-12-03"
+}
+
+### P3-06 Owner approves retention
+POST {{baseUrl}}/api/retention-actions/{{retentionId}}/approve
+Authorization: Bearer {{adminbToken}}
+Content-Type: application/json
+
+{"reason":"Reviewed the customer evidence."}
+
+### P3-07 Offline execution must be blocked (400)
+POST {{baseUrl}}/api/retention-actions/{{retentionId}}/send
+Authorization: Bearer {{managerbToken}}
+Content-Type: application/json
+
+{"reason":"Follow up with customer to encourage repeat purchases."}
+
+### P3-08 Inspect retention
+GET {{baseUrl}}/api/retention-actions/{{retentionId}}
+Authorization: Bearer {{adminbToken}}

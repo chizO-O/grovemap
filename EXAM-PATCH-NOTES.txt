@@ -1,0 +1,17 @@
+iMPrints CRM - Exam Improvements (Part 1)
+
+Changes in this patch:
+1. Dashboard graph definitions now use six distinct WinForms chart types:
+   - G1: SplineArea
+   - G2: Doughnut
+   - G3: horizontal Bar
+   - G4: Funnel (previously incorrectly rendered as Bar)
+   - G5: Column
+   - G6: StackedColumn
+2. Existing tenant graph-definition records are updated to the new chart type values when the dashboard loads, so an existing database does not keep the old chart mapping.
+3. WinForms chart rendering recognizes the additional chart types and applies area/funnel styling.
+
+Important verification note:
+- This environment does not have the .NET SDK installed, so `dotnet build iMPrints.sln` could not be executed here.
+- Before replacing your working project, make a backup. Then build locally in Visual Studio or Developer PowerShell.
+- This is Part 1 only. Date filtering, drilldown data reports, complete retention/promotion CRUD, and the full Forms/Models restructuring are not yet completed.

@@ -1,0 +1,15 @@
+iMPrints CRM - Lab Exam 2 changes (Phases 2-8) - how to apply
+==============================================================
+1. Close Visual Studio. Make a backup copy of your iMPrints_CRM_Final folder.
+2. Copy the contents of this zip's iMPrints_CRM_Final folder over your solution folder
+   (allow it to overwrite existing files).
+3. DELETE these two files by hand (a zip cannot delete files, and leaving them causes
+   "duplicate type" build errors):
+     iMPrints.WinForms\Models\LegacyModuleModels.cs
+     iMPrints.Domain\Dtos\PlatformManagementDtos.cs
+4. Open iMPrints.sln and run:  dotnet build iMPrints.sln
+   NOTE: these changes were written without a compiler. If the build shows errors, send the
+   first lines of the error list so they can be fixed.
+5. Run the checks in QA-CHECKLIST.md (section 16 = demo-day pass criteria).
+
+Files in this package: 41 changed or new project files plus this note. No database migration was added.

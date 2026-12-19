@@ -1,0 +1,82 @@
+WinForms visual regression | 2026-12-14T13:21:16 | isolated fixtures
+PASS Undefined rate
+PASS Interpolated percentile
+PASS Single order
+PASS Maker cannot approve
+PASS Schedule bounds
+PASS Six KPI results
+PASS Six chart families
+PASS KPI_FULFILLMENT
+PASS KPI_AOV
+PASS KPI_QUOTE
+PASS KPI_RETENTION
+PASS KPI_LEAD_CONVERSION
+PASS KPI_REDEMPTION
+PASS Box median
+PASS Histogram population
+PASS Revenue growth
+PASS First-ever acquisition
+PASS Lost excluded from funnel
+PASS Source counts reconcile
+PASS Branch lead guard
+PASS No activity
+PASS Histogram overlay avoids double counting
+PASS Box sample avoids double counting
+PASS Zero baseline has no growth rate
+PASS Unauthenticated /api/dashboard
+PASS Unauthenticated /api/dashboard/overview
+PASS Unauthenticated /api/dashboard/customers/1/history
+PASS Unauthenticated /api/dashboard/drilldown?code=G1
+PASS Unauthenticated /api/dashboard/reports/R1
+PASS Unauthenticated /api/dashboard/orders/1
+PASS Unauthenticated /api/dashboard/leads/1
+PASS Unauthenticated /api/printorders/quotes
+PASS Unauthenticated /api/retention-actions/analysis/promotion/1
+PASS Overview includes six metrics and six charts
+PASS Top buyer group uses ceiling and distinct buyers
+PASS Compact audit evidence
+PASS Cumulative share reaches 100
+PASS No inferred stages
+PASS No configured target
+PASS Reconcile M1
+PASS Reconcile M2
+PASS Reconcile M3
+PASS Reconcile M4
+PASS Reconcile M5
+PASS Reconcile M6
+PASS Reconcile V1
+PASS Reconcile V2
+PASS Reconcile V3
+PASS Reconcile V4
+PASS Reconcile V5
+PASS Reconcile V6
+PASS Reconcile S1
+PASS Reconcile S2
+PASS Reconcile S3
+PASS Selected Pareto top
+PASS rendered {Width=1366, Height=768} {Width=1366, Height=768}
+PASS 1366 x 768, 96 DPI, full matrix, last row and footer
+PASS 1600 x 900, 96 DPI, full matrix, last row and footer
+PASS 1920 x 1080, 96 DPI, full matrix, last row and footer
+PASS Promotion new=True size=920 720
+PASS Promotion new=True size=700 540
+PASS Promotion new=True size=1210 810
+PASS Promotion new=False size=920 720
+PASS Promotion new=False size=700 540
+PASS Promotion new=False size=1210 810
+PASS Retention new=True size=920 720
+PASS Retention new=True size=700 540
+PASS Retention new=True size=1210 810
+PASS Retention new=False size=920 720
+PASS Retention new=False size=700 540
+PASS Retention new=False size=1210 810
+PASS native login window
+PASS order tab construction
+PASS snapshot point to records and back
+PASS snapshot summary to derivation
+PASS BoxPlot
+PASS Histogram
+PASS Line
+PASS Area
+PASS Funnel
+PASS StackedBar

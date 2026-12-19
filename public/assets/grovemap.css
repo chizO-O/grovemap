@@ -84,3 +84,5 @@ a.stat-card,a.mini-stat{cursor:pointer;transition:border-color .15s,box-shadow .
 .field-error:empty{display:none;}
 
 body{font-size:15px} table td{font-size:14px;line-height:1.55} table th{font-size:13px} .field-label,.btn{font-size:14px} input,select,textarea{font-size:15px} .tiny,.muted.tiny{font-size:13px} .panel h2{font-size:19px} .details dt,.details dd{font-size:15px} #confirm-dialog{position:fixed;inset:0;margin:auto;width:min(480px,calc(100% - 24px));height:fit-content;border-radius:16px}
+
+.property-form-actions{max-width:1000px;margin-top:16px;gap:8px}

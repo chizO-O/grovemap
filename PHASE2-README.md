@@ -1,0 +1,19 @@
+# Phase 2 backend candidate — local verification required
+
+Base: integrated checkpoint plus the revised Phase 1 catalog. Back up your verified solution. Merge the two project directories from this archive into the solution root; overwrite only the three named C# files. No migration is required (DTO changes only). No WinForms or campaign code changed. Existing API route names retained; response semantics changed. Do not execute campaigns using the new evidence until Phase 3 validates it.
+
+1. `dotnet build iMPrints.Api/iMPrints.Api.csproj`
+2. `dotnet ef migrations has-pending-model-changes --project iMPrints.Infrastructure --startup-project iMPrints.Api --context TenantDbContext`
+3. `dotnet run --project iMPrints.Api` and copy the actual listening URL into Phase2.http. Obtain a JWT through your existing login flow. Do not commit JWTs.
+4. Run Phase2.http in Visual Studio. For every graph point copy its evidenceKey to the drilldown key parameter (URL encode it). Use the same dates and branch. Compare selectionValue and row totals. Repeat with Tenant A, B, C and permitted/denied roles.
+
+## Definitions and manual fixtures
+- Completion date uses CompletedAt, falling back to OrderDate for legacy records. Current Completed status only. Revenue is gross line revenue, not net cash or profit. Recency lifetime value uses order TotalAmount. Date ranges are inclusive calendar days using the server local date. Monthly buckets clipped to the range.
+- Repeat example: A has one prior order and one in period; B has two in period; C has one in period. Expected repeat rate 2/3 = 66.67%; G6 returning A, new B and C if their first orders are in the same bucket. Empty buyers: IsAvailable false, numeric compatibility placeholder 0; drilldown N/A.
+- At-risk: last completed purchase exactly 90 days before report end qualifies; 89 does not. Never-purchasing customers excluded. All customers with qualifying history included, not top 25.
+- Uptime is an estimate using current machine count × calendar minutes, recorded downtime attributed to start date. No machines or invalid total downtime: unavailable. No historical equipment roster, operating schedule or overlap reconstruction. Test two machines for one day, 144 recorded minutes: 95%.
+- Leads: current stage of leads created in period; no historical transition log. Branch-scoped leads unavailable because Lead has no BranchId. Customer/order branch uses current customer branch; historical branch attribution not possible. Tenant-wide owner may view all leads. Verify branch user cannot request another branch.
+- Reports R1 volume, R2 revenue, R3 uptime, R4 conversion, R5 at-risk, R6 repeat rate. G6 uses monthly new/returning counts, not formal cohort retention. Historical G6 must not be treated as v2 evidence. No snapshots are written by dashboard GET; live queries may change between requests.
+
+## Limitations and verification gate
+This is a source-level implementation candidate, not a compiled or runtime-tested release. .NET SDK unavailable in authoring environment. Existing WinForms expects old point keys, stock risk, targets, sparklines, and snapshot IDs; those compatibility changes are deferred to Phase 4. Old campaign snapshot consumers require Phase 3 changes. Graph definitions are served directly from code rather than rewriting persisted legacy definitions. Reports are typed JSON; CSV/printing UI deferred. Branch attribution for leads and historical orders remains unresolved; do not claim complete Tenant C historical branch analytics. Current implementation loads completed history into memory and recomputes live evidence; performance and concurrent consistency need testing. No cloud testing. Exact role matrix outside reporting not modified. Do not proceed to Phase 3 until local build and endpoint results are reviewed.

@@ -1,0 +1,596 @@
+
+@baseUrl = http://localhost:5080
+@adminbToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJpTVByaW50cy5XaW5Gb3JtcyIsImlzcyI6ImlNUHJpbnRzLkFwaSIsImV4cCI6MTc5NzAwMTM1NCwidWlkIjoiMSIsInVzZXJuYW1lIjoiYWRtaW5iIiwiZnVsbG5hbWUiOiJCaWFuY2EgQ3J1eiIsInJvbGUiOiJBZG1pbk93bmVyIiwidGVuYW50IjoiVEVOQU5UQiIsInRpZXIiOiJBbmFseXRpY3MiLCJicmFuY2giOiIiLCJpYXQiOjE3OTY5NzI1NTQsIm5iZiI6MTc5Njk3MjU1NH0.rnHo8cjEBRDsx9Tb7iXvSgUpAuryw9C3P91qQU0dY3k
+@adminaToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJpTVByaW50cy5XaW5Gb3JtcyIsImlzcyI6ImlNUHJpbnRzLkFwaSIsImV4cCI6MTc5Njk1ODYyNywidWlkIjoiMSIsInVzZXJuYW1lIjoiYWRtaW4iLCJmdWxsbmFtZSI6IkpvaG4gRG9lIiwicm9sZSI6IkFkbWluT3duZXIiLCJ0ZW5hbnQiOiJURU5BTlRBIiwidGllciI6IkJhc2ljIiwiYnJhbmNoIjoiIiwiaWF0IjoxNzk2OTI5ODI3LCJuYmYiOjE3OTY5Mjk4Mjd9.GqfymjXoSGW5EAKMnEtrec_4RL7XX6XEikKgjxNipQw
+@managerbToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJpTVByaW50cy5XaW5Gb3JtcyIsImlzcyI6ImlNUHJpbnRzLkFwaSIsImV4cCI6MTc5Njk1OTQ4OCwidWlkIjoiMiIsInVzZXJuYW1lIjoibWFuYWdlcmIiLCJmdWxsbmFtZSI6IkJlbiBSYW1vcyIsInJvbGUiOiJNYW5hZ2VyIiwidGVuYW50IjoiVEVOQU5UQiIsInRpZXIiOiJBbmFseXRpY3MiLCJicmFuY2giOiIiLCJpYXQiOjE3OTY5MzA2ODgsIm5iZiI6MTc5NjkzMDY4OH0.UkbYrMCd3RMXue-VtgQ1t4KX0_VMYOUcgLFoGyf7SFI
+@staffbToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJpTVByaW50cy5XaW5Gb3JtcyIsImlzcyI6ImlNUHJpbnRzLkFwaSIsImV4cCI6MTc5Njk1OTUzNCwidWlkIjoiMyIsInVzZXJuYW1lIjoic3RhZmZiIiwiZnVsbG5hbWUiOiJCZWxsYSBUb3JyZXMiLCJyb2xlIjoiU3RhZmYiLCJ0ZW5hbnQiOiJURU5BTlRCIiwidGllciI6IkFuYWx5dGljcyIsImJyYW5jaCI6IiIsImlhdCI6MTc5NjkzMDczNCwibmJmIjoxNzk2OTMwNzM0fQ.yDNiiBAEGTw2dKmdghn5aj4g7Fx2YfHRRhEmPyO5bAM
+@admincToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJpTVByaW50cy5XaW5Gb3JtcyIsImlzcyI6ImlNUHJpbnRzLkFwaSIsImV4cCI6MTc5Njk1OTY4NSwidWlkIjoiMSIsInVzZXJuYW1lIjoiYWRtaW5jIiwiZnVsbG5hbWUiOiJDYXJsb3MgUmV5ZXMiLCJyb2xlIjoiQWRtaW5Pd25lciIsInRlbmFudCI6IlRFTkFOVEMiLCJ0aWVyIjoiRW50ZXJwcmlzZSIsImJyYW5jaCI6IiIsImlhdCI6MTc5NjkzMDg4NSwibmJmIjoxNzk2OTMwODg1fQ.cuVn4IqjxT0DDmE3iC8yqpMTXMc-MjYqgiXDozoHVOk
+@branchcToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJpTVByaW50cy5XaW5Gb3JtcyIsImlzcyI6ImlNUHJpbnRzLkFwaSIsImV4cCI6MTc5Njk1OTg2NCwidWlkIjoiMiIsInVzZXJuYW1lIjoiYnJhbmNoYyIsImZ1bGxuYW1lIjoiQ2F0aGVyaW5lIExpbSIsInJvbGUiOiJCcmFuY2giLCJ0ZW5hbnQiOiJURU5BTlRDIiwidGllciI6IkVudGVycHJpc2UiLCJicmFuY2giOiIxIiwiaWF0IjoxNzk2OTMxMDY0LCJuYmYiOjE3OTY5MzEwNjR9.vJiNr5QJre5ePiCiWwFL2kjBOucIr0HzqUDfqlS94WM
+@managercToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJpTVByaW50cy5XaW5Gb3JtcyIsImlzcyI6ImlNUHJpbnRzLkFwaSIsImV4cCI6MTc5Njk1OTg5MCwidWlkIjoiMyIsInVzZXJuYW1lIjoibWFuYWdlcmMiLCJmdWxsbmFtZSI6IkNhcmxvIEJhdXRpc3RhIiwicm9sZSI6Ik1hbmFnZXIiLCJ0ZW5hbnQiOiJURU5BTlRDIiwidGllciI6IkVudGVycHJpc2UiLCJicmFuY2giOiIxIiwiaWF0IjoxNzk2OTMxMDkwLCJuYmYiOjE3OTY5MzEwOTB9.EvO8Xw5Z8879aiPPZjMyYqJjU4B6MZg5-pPHVTlygkI
+@staffcToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJpTVByaW50cy5XaW5Gb3JtcyIsImlzcyI6ImlNUHJpbnRzLkFwaSIsImV4cCI6MTc5Njk1OTkyNSwidWlkIjoiNCIsInVzZXJuYW1lIjoic3RhZmZjIiwiZnVsbG5hbWUiOiJDZWxpbmUgQ3J1eiIsInJvbGUiOiJTdGFmZiIsInRlbmFudCI6IlRFTkFOVEMiLCJ0aWVyIjoiRW50ZXJwcmlzZSIsImJyYW5jaCI6IjEiLCJpYXQiOjE3OTY5MzExMjUsIm5iZiI6MTc5NjkzMTEyNX0.mTWgHP704Svig8t8p47GoCDiD-ndiHwiDkJVTfWOFbc
+
+### 1. SuperAdmin Login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "superadmin",
+  "password": "Password123!"
+}
+
+### 2. AdminOwner Login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "Password123!"
+}
+
+### 3. Manager Login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "manager",
+  "password": "Password123!"
+}
+
+### 4. Staff Login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "staff",
+  "password": "Password123!"
+}
+
+### 5. Test Manager - Inquiry Management
+GET {{baseUrl}}/api/inquiries
+Authorization: Bearer PASTE_MANAGER_TOKEN_HERE
+
+### 6. Test Staff - Inquiry Management
+GET {{baseUrl}}/api/inquiries
+Authorization: Bearer PASTE_STAFF_TOKEN_HERE
+
+### 7. Test AdminOwner - Inquiry Management
+GET {{baseUrl}}/api/inquiries
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJpTVByaW50cy5XaW5Gb3JtcyIsImlzcyI6ImlNUHJpbnRzLkFwaSIsImV4cCI6MTc5NTA2MjU4MywidWlkIjoiMiIsInVzZXJuYW1lIjoibWFuYWdlciIsImZ1bGxuYW1lIjoiSmFuZSBEb2UiLCJyb2xlIjoiTWFuYWdlciIsInRlbmFudCI6IlRFTkFOVEEiLCJpYXQiOjE3OTUwMzM3ODMsIm5iZiI6MTc5NTAzMzc4M30.4XQkRTbhwROhClNEFBfVO328kGX-4YaCD4SKPCXOlg8
+
+### CREATE - AdminOwner
+POST {{baseUrl}}/api/inquiries
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJpTVByaW50cy5XaW5Gb3JtcyIsImlzcyI6ImlNUHJpbnRzLkFwaSIsImV4cCI6MTc5NTA2MzIwOCwidWlkIjoiMSIsInVzZXJuYW1lIjoiYWRtaW4iLCJmdWxsbmFtZSI6IkpvaG4gRG9lIiwicm9sZSI6IkFkbWluT3duZXIiLCJ0ZW5hbnQiOiJURU5BTlRBIiwiaWF0IjoxNzk1MDM0NDA4LCJuYmYiOjE3OTUwMzQ0MDh9.F7c0YRPg19P41F3fq7OXI7DrYA7iu6te4D5oUU2b2CM
+
+{
+  "customerId": 1,
+  "serviceRequested": "Tarpaulin",
+  "inquiryDate": "2026-11-19",
+  "description": "Testing inquiry creation by AdminOwner.",
+  "status": "Open"
+}
+
+### READ - AdminOwner
+GET {{baseUrl}}/api/inquiries
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJpTVByaW50cy5XaW5Gb3JtcyIsImlzcyI6ImlNUHJpbnRzLkFwaSIsImV4cCI6MTc5NTA2MzI3NywidWlkIjoiMSIsInVzZXJuYW1lIjoiYWRtaW4iLCJmdWxsbmFtZSI6IkpvaG4gRG9lIiwicm9sZSI6IkFkbWluT3duZXIiLCJ0ZW5hbnQiOiJURU5BTlRBIiwiaWF0IjoxNzk1MDM0NDc3LCJuYmYiOjE3OTUwMzQ0Nzd9.KkDTiAP3J4HpdB1pnseK_MocxRMEvTxmaqzky7ldaFM
+
+  
+### UPDATE - AdminOwner (Inquiry #4)
+PUT {{baseUrl}}/api/inquiries/4
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJpTVByaW50cy5XaW5Gb3JtcyIsImlzcyI6ImlNUHJpbnRzLkFwaSIsImV4cCI6MTc5NTA2MzMzMSwidWlkIjoiMSIsInVzZXJuYW1lIjoiYWRtaW4iLCJmdWxsbmFtZSI6IkpvaG4gRG9lIiwicm9sZSI6IkFkbWluT3duZXIiLCJ0ZW5hbnQiOiJURU5BTlRBIiwiaWF0IjoxNzk1MDM0NTMxLCJuYmYiOjE3OTUwMzQ1MzF9.jdM6iW0IJTRJ5n1V46hdvAGe0ZlaqyOGmmvXBDHek4o
+
+{
+  "id": 4,
+  "customerId": 1,
+  "serviceRequested": "Tarpaulin",
+  "inquiryDate": "2026-11-19",
+  "description": "Updated inquiry description. Customer confirmed the order details.",
+  "status": "In Progress"
+}
+
+### VERIFY UPDATE - AdminOwner
+GET {{baseUrl}}/api/inquiries
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJpTVByaW50cy5XaW5Gb3JtcyIsImlzcyI6ImlNUHJpbnRzLkFwaSIsImV4cCI6MTc5NTA2MzQxMCwidWlkIjoiMSIsInVzZXJuYW1lIjoiYWRtaW4iLCJmdWxsbmFtZSI6IkpvaG4gRG9lIiwicm9sZSI6IkFkbWluT3duZXIiLCJ0ZW5hbnQiOiJURU5BTlRBIiwiaWF0IjoxNzk1MDM0NjEwLCJuYmYiOjE3OTUwMzQ2MTB9.yaVnGYIwmd_ocGaqq9j7pVuAKeHBzrTsFzPRlAyRwdw
+  
+### DELETE - AdminOwner (Inquiry #4)
+DELETE {{baseUrl}}/api/inquiries/4
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJpTVByaW50cy5XaW5Gb3JtcyIsImlzcyI6ImlNUHJpbnRzLkFwaSIsImV4cCI6MTc5NTA2MzQ4MCwidWlkIjoiMSIsInVzZXJuYW1lIjoiYWRtaW4iLCJmdWxsbmFtZSI6IkpvaG4gRG9lIiwicm9sZSI6IkFkbWluT3duZXIiLCJ0ZW5hbnQiOiJURU5BTlRBIiwiaWF0IjoxNzk1MDM0NjgwLCJuYmYiOjE3OTUwMzQ2ODB9.HAdvbOCTqNBXmkx91EIS-lyax0VEfMU7sbpZwziWhAk
+
+### VERIFY DELETE
+GET {{baseUrl}}/api/inquiries
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJpTVByaW50cy5XaW5Gb3JtcyIsImlzcyI6ImlNUHJpbnRzLkFwaSIsImV4cCI6MTc5NTA2MzUyOCwidWlkIjoiMSIsInVzZXJuYW1lIjoiYWRtaW4iLCJmdWxsbmFtZSI6IkpvaG4gRG9lIiwicm9sZSI6IkFkbWluT3duZXIiLCJ0ZW5hbnQiOiJURU5BTlRBIiwiaWF0IjoxNzk1MDM0NzI4LCJuYmYiOjE3OTUwMzQ3Mjh9.XzgAXkMlju6YjeHhCad9k8XN6QrVH8AWAvR8j2Ez2pI
+
+### CHECK TRANSACTION COUNTS
+GET {{baseUrl}}/api/inquiries
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJpTVByaW50cy5XaW5Gb3JtcyIsImlzcyI6ImlNUHJpbnRzLkFwaSIsImV4cCI6MTc5NTA2MzkwNSwidWlkIjoiMSIsInVzZXJuYW1lIjoiYWRtaW4iLCJmdWxsbmFtZSI6IkpvaG4gRG9lIiwicm9sZSI6IkFkbWluT3duZXIiLCJ0ZW5hbnQiOiJURU5BTlRBIiwiaWF0IjoxNzk1MDM1MTA1LCJuYmYiOjE3OTUwMzUxMDV9.Tq-Q-HSI4OkBgE9dN8Ykl0C25ZVtPFk99220Ibi7HnI
+
+### CHECK RETURNS AND FEEDBACK
+GET {{baseUrl}}/api/returnsfeedback
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJpTVByaW50cy5XaW5Gb3JtcyIsImlzcyI6ImlNUHJpbnRzLkFwaSIsImV4cCI6MTc5NTA2MzkwNSwidWlkIjoiMSIsInVzZXJuYW1lIjoiYWRtaW4iLCJmdWxsbmFtZSI6IkpvaG4gRG9lIiwicm9sZSI6IkFkbWluT3duZXIiLCJ0ZW5hbnQiOiJURU5BTlRBIiwiaWF0IjoxNzk1MDM1MTA1LCJuYmYiOjE3OTUwMzUxMDV9.Tq-Q-HSI4OkBgE9dN8Ykl0C25ZVtPFk99220Ibi7HnI
+
+
+
+### ===== PRINT ORDERS (main transaction) =====
+### Paste a fresh staff token below (run "4. Staff Login" first)
+@staffToken = PASTE_STAFF_TOKEN_HERE
+
+### P1. Price list
+GET {{baseUrl}}/api/printorders/services
+Authorization: Bearer {{staffToken}}
+
+### P2. List orders (optional ?status=Pending&search=maria)
+GET {{baseUrl}}/api/printorders
+Authorization: Bearer {{staffToken}}
+
+### P3. Create an order (service ids come from P1; prices are recomputed by the server)
+POST {{baseUrl}}/api/printorders
+Authorization: Bearer {{staffToken}}
+Content-Type: application/json
+
+{
+  "customerId": 1,
+  "orderDate": "2026-11-19",
+  "dueDate": "2026-11-22",
+  "fulfillmentMethod": "Pickup",
+  "discount": 0,
+  "notes": "API test order",
+  "items": [
+    { "printServiceId": 3, "specification": "Eyelets on all corners", "quantity": 1, "width": 3, "height": 6 },
+    { "printServiceId": 4, "specification": "Round, glossy", "quantity": 50 }
+  ]
+}
+
+### P4. Order detail (use the id returned by P3)
+GET {{baseUrl}}/api/printorders/31
+Authorization: Bearer {{staffToken}}
+
+### P5. Record a partial payment
+POST {{baseUrl}}/api/printorders/31/payments
+Authorization: Bearer {{staffToken}}
+Content-Type: application/json
+
+{ "amount": 100, "method": "GCash", "referenceNo": "GC-123456" }
+
+### P6. Move the order forward (Pending > In Production > Ready > Completed)
+POST {{baseUrl}}/api/printorders/31/status
+Authorization: Bearer {{staffToken}}
+Content-Type: application/json
+
+{ "status": "In Production" }
+
+### P7. Staff must NOT be able to delete (expect 403)
+DELETE {{baseUrl}}/api/printorders/31
+Authorization: Bearer {{staffToken}}
+
+### ===== LAB EXAM 2: Reporting and Analytics (adminb = Tenant B / Analytics) =====
+
+### L0. AdminB login (Analytics tier - Command Center / Retentions)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "adminb",
+  "password": "Password123!"
+}
+
+### L1. Default dashboard (current month, old behavior unchanged)
+GET {{baseUrl}}/api/dashboard
+Authorization: Bearer {{adminbToken}}
+
+### L2. Dashboard with explicit From/To range
+GET {{baseUrl}}/api/dashboard?from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+### L3. Invalid range (From after To) -> HTTP 400
+GET {{baseUrl}}/api/dashboard?from=2026-12-03&to=2026-08-01
+Authorization: Bearer {{adminbToken}}
+
+### L4. Drilldown: graph point G1 (kind=G, key = point label such as "Nov 2026")
+GET {{baseUrl}}/api/dashboard/drilldown?code=G1&kind=G&key=Nov%202026&from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+### L5. Drilldown: KPI tile (kind=K)
+GET {{baseUrl}}/api/dashboard/drilldown?code=KPI_REVENUE&kind=K&from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+### L6. Drilldown: report row (kind=R)
+GET {{baseUrl}}/api/dashboard/drilldown?code=R1&kind=R&from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+### ===== Retention Actions CRUD (route unchanged: api/retention-actions) =====
+
+### R1. List retention actions
+GET {{baseUrl}}/api/retention-actions
+Authorization: Bearer {{adminbToken}}
+
+### R2. Create a documented retention action (Problem/Solution >=10, Reason >=20)
+POST {{baseUrl}}/api/retention-actions
+Authorization: Bearer {{adminbToken}}
+Content-Type: application/json
+
+{
+  "customerId": 1,
+  "actionType": "Discount",
+  "channel": "SMS",
+  "triggerType": "BI",
+  "triggerKpiCode": "KPI_CUSTOMER_INACTIVITY",
+  "biEvidenceJson": "{\"graph\":\"G5\",\"daysInactive\":112,\"ltv\":12300,\"from\":\"2026-08-01\",\"to\":\"2026-12-03\"}",
+  "problemStatement": "Customer has been inactive 112 days and monthly revenue from this customer dropped about 18% versus the prior quarter.",
+  "solutionStatement": "Send a 15% comeback voucher by SMS within 48 hours and follow up with a free layout check on their next tarpaulin order.",
+  "expectedOutcome": "At least one repeat order within 30 days; reactivation recorded as Converted.",
+  "reason": "BI graph G5 flagged this customer as 90+ days inactive with falling lifetime value, so a targeted discount re-engagement action is justified."
+}
+
+### R3. Update / move Planned -> Approved
+PUT {{baseUrl}}/api/retention-actions/1
+Authorization: Bearer {{adminbToken}}
+Content-Type: application/json
+
+{
+  "status": "Approved",
+  "problemStatement": "Customer has been inactive 112 days and monthly revenue from this customer dropped about 18% versus the prior quarter.",
+  "solutionStatement": "Send a 15% comeback voucher by SMS within 48 hours and follow up with a free layout check on their next tarpaulin order.",
+  "reason": "BI graph G5 flagged this customer as 90+ days inactive with falling lifetime value, so a targeted discount re-engagement action is justified."
+}
+
+### R4. Send (Approved -> Sent)
+POST {{baseUrl}}/api/retention-actions/1/send
+Authorization: Bearer {{adminbToken}}
+
+### R5. Delete a Planned action with a reason (>=10 chars); Sent/Converted are guarded
+DELETE {{baseUrl}}/api/retention-actions/1?reason=Duplicate%20of%20action%20number%20two
+Authorization: Bearer {{adminbToken}}
+
+### ===== Promotions CRUD (api/promotions) =====
+
+### M1. List promotions
+GET {{baseUrl}}/api/promotions
+Authorization: Bearer {{adminbToken}}
+
+### M2. Create promotion tied to a KPI/graph
+POST {{baseUrl}}/api/promotions
+Authorization: Bearer {{adminbToken}}
+Content-Type: application/json
+
+{
+  "code": "COMEBACK15",
+  "name": "Comeback Voucher 15%",
+  "discountType": "Percent",
+  "value": 15,
+  "targetSegment": "Inactive 90+ days",
+  "validFrom": "2026-12-03",
+  "validTo": "2027-01-31",
+  "problem": "Three customers have been inactive over 90 days; repeat-order revenue fell in the latest BI range.",
+  "solution": "Issue a 15% comeback voucher to the flagged segment for any print service within 60 days.",
+  "triggerKpiCode": "KPI_CUSTOMER_INACTIVITY",
+  "biEvidenceJson": "{\"graph\":\"G5\",\"range\":\"2026-08-01..2026-12-03\",\"atRisk\":3}",
+  "reasonText": "The Customer Recency graph and KPI_CUSTOMER_INACTIVITY directly justify a targeted win-back promotion for the inactive segment."
+}
+
+### M3. Update promotion
+PUT {{baseUrl}}/api/promotions/1
+Authorization: Bearer {{adminbToken}}
+Content-Type: application/json
+
+{
+  "name": "Comeback Voucher 15% (extended)",
+  "discountType": "Percent",
+  "value": 15,
+  "targetSegment": "Inactive 90+ days",
+  "validFrom": "2026-12-03",
+  "validTo": "2027-02-28",
+  "problem": "Three customers have been inactive over 90 days; repeat-order revenue fell in the latest BI range.",
+  "solution": "Issue a 15% comeback voucher to the flagged segment for any print service within 60 days.",
+  "triggerKpiCode": "KPI_CUSTOMER_INACTIVITY",
+  "reasonText": "The Customer Recency graph and KPI_CUSTOMER_INACTIVITY directly justify a targeted win-back promotion for the inactive segment."
+}
+
+### M4. Soft-delete promotion (IsActive = false)
+DELETE {{baseUrl}}/api/promotions/1?reason=Replaced%20by%20the%20Q1%20promotion%20campaign
+Authorization: Bearer {{adminbToken}}
+
+### ===== User Management (api/users) =====
+
+### U1. List users
+GET {{baseUrl}}/api/users
+Authorization: Bearer {{adminbToken}}
+
+### U2. Create a tenant user (password >= 8 chars; role allowed for the caller)
+POST {{baseUrl}}/api/users
+Authorization: Bearer {{adminbToken}}
+Content-Type: application/json
+
+{
+  "username": "clerkb",
+  "fullName": "Clerk Reyes",
+  "password": "Password123!",
+  "role": "Staff",
+  "email": "clerkb@imprints.test"
+}
+
+### U3. Update user (full name, role, email, active; optional new password)
+PUT {{baseUrl}}/api/users/2
+Authorization: Bearer {{adminbToken}}
+Content-Type: application/json
+
+{
+  "fullName": "Clerk Reyes Jr.",
+  "role": "Staff",
+  "email": "clerkb@imprints.test",
+  "isActive": true
+}
+
+### U4. Deactivate user
+DELETE {{baseUrl}}/api/users/2
+Authorization: Bearer {{adminbToken}}
+
+### ===== Subscription Management (Super Admin; use superadmin token) =====
+
+### S1. List subscriptions (superadmin)
+GET {{baseUrl}}/api/subscriptions
+Authorization: Bearer PASTE_SUPERADMIN_TOKEN_HERE
+
+### S2. Update subscription tier / status / seats / fee
+PUT {{baseUrl}}/api/subscriptions/1
+Authorization: Bearer PASTE_SUPERADMIN_TOKEN_HERE
+Content-Type: application/json
+
+{
+  "tenantTier": "Analytics",
+  "subscriptionStatus": "Active",
+  "seatLimit": 25,
+  "monthlyFee": 4999,
+  "endDate": "2027-12-03"
+}
+
+### S3. Reactivate a subscription
+POST {{baseUrl}}/api/subscriptions/1/activate
+Authorization: Bearer PASTE_SUPERADMIN_TOKEN_HERE
+
+### PHASE 2 - Tenant B Manager Login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "managerb",
+  "password": "Password123!"
+}
+
+### PHASE 2 - Tenant B Staff Login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "staffb",
+  "password": "Password123!"
+}
+
+###
+
+### PHASE 2 - Tenant C Admin Login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "adminc",
+  "password": "Password123!"
+}
+
+###
+
+### PHASE 2 - Tenant C User Discovery
+GET {{baseUrl}}/api/users
+Authorization: Bearer {{admincToken}}
+
+
+### PHASE 2 - Tenant C Branch Login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "branchc",
+  "password": "Password123!"
+}
+
+### PHASE 2 - Tenant C Manager Login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "managerc",
+  "password": "Password123!"
+}
+
+### PHASE 2 - Tenant C Staff Login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "staffc",
+  "password": "Password123!"
+}
+
+###
+
+
+### PHASE 2 - T19. Manager Dashboard Access
+GET {{baseUrl}}/api/dashboard?from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{managerbToken}}
+
+### PHASE 2 - T20. Manager Evidence Access
+GET {{baseUrl}}/api/dashboard/drilldown?kind=G&code=G5&key=3&from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{managerbToken}}
+
+### PHASE 2 - T21. Manager Report Access
+GET {{baseUrl}}/api/dashboard/reports/R6?from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{managerbToken}}
+
+### PHASE 2 - T22. Staff Dashboard Restriction
+GET {{baseUrl}}/api/dashboard
+Authorization: Bearer {{staffbToken}}
+
+### PHASE 2 - T23. Staff Evidence Restriction
+GET {{baseUrl}}/api/dashboard/drilldown?kind=G&code=G5
+Authorization: Bearer {{staffbToken}}
+
+### PHASE 2 - T24. Staff Report Restriction
+GET {{baseUrl}}/api/dashboard/reports/R6
+Authorization: Bearer {{staffbToken}}
+
+### PHASE 2 - Tenant C Branch Discovery
+GET {{baseUrl}}/api/branches
+Authorization: Bearer {{admincToken}}
+
+### PHASE 2 - T25. Tenant C Admin Dashboard
+GET {{baseUrl}}/api/dashboard?from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{admincToken}}
+
+### PHASE 2 - T26. Tenant C Manager Dashboard
+GET {{baseUrl}}/api/dashboard?from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{managercToken}}
+
+### PHASE 2 - T27. Tenant C Staff Dashboard Restriction
+GET {{baseUrl}}/api/dashboard?from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{staffcToken}}
+
+### PHASE 2 - T28. Tenant C Branch Role Dashboard
+GET {{baseUrl}}/api/dashboard?from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{branchcToken}}
+
+
+### Tenant C - Manager Authorized Branch Dashboard
+GET {{baseUrl}}/api/dashboard?from=2026-08-01&to=2026-12-03&branchId=1
+Authorization: Bearer {{managercToken}}
+
+### Tenant C - Manager Unauthorized Branch Dashboard
+GET {{baseUrl}}/api/dashboard?from=2026-08-01&to=2026-12-03&branchId=2
+Authorization: Bearer {{managercToken}}
+
+### Tenant C - Manager Unauthorized Branch Evidence
+GET {{baseUrl}}/api/dashboard/drilldown?kind=G&code=G5&key=3&from=2026-08-01&to=2026-12-03&branchId=2
+Authorization: Bearer {{managercToken}}
+
+### Tenant C - Manager Unauthorized Branch Report
+GET {{baseUrl}}/api/dashboard/reports/R6?from=2026-08-01&to=2026-12-03&branchId=2
+Authorization: Bearer {{managercToken}}
+
+### Tenant C - Admin Tagum Branch Dashboard
+GET {{baseUrl}}/api/dashboard?from=2026-08-01&to=2026-12-03&branchId=2
+Authorization: Bearer {{admincToken}}
+
+
+
+### Tenant C - Manager Authorized Customer Evidence
+GET {{baseUrl}}/api/dashboard/drilldown?kind=G&code=G5&key=3&from=2026-08-01&to=2026-12-03&branchId=1
+Authorization: Bearer {{managercToken}}
+
+### Tenant C - Manager Authorized Branch Report
+GET {{baseUrl}}/api/dashboard/reports/R6?from=2026-08-01&to=2026-12-03&branchId=1
+Authorization: Bearer {{managercToken}}
+
+### Tenant C - Admin Customer Evidence in Wrong Branch
+GET {{baseUrl}}/api/dashboard/drilldown?kind=G&code=G5&key=3&from=2026-08-01&to=2026-12-03&branchId=2
+Authorization: Bearer {{admincToken}}
+
+### Tenant C - Admin Empty Branch Report
+GET {{baseUrl}}/api/dashboard/reports/R6?from=2026-08-01&to=2026-12-03&branchId=2
+Authorization: Bearer {{admincToken}}
+
+
+### PHASE 2 - G1 Print Volume Evidence
+GET {{baseUrl}}/api/dashboard/drilldown?kind=G&code=G1&key=2026-11-01&from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+### PHASE 2 - G3 Equipment Downtime Evidence
+GET {{baseUrl}}/api/dashboard/drilldown?kind=G&code=G3&from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+### PHASE 2 - G4 Lead Pipeline Evidence
+GET {{baseUrl}}/api/dashboard/drilldown?kind=G&code=G4&key=Converted&from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+
+### PHASE 2 - KPI Total Print Revenue Evidence
+GET {{baseUrl}}/api/dashboard/drilldown?kind=K&code=KPI_REVENUE&from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+### PHASE 2 - KPI Completed Print Volume Evidence
+GET {{baseUrl}}/api/dashboard/drilldown?kind=K&code=KPI_PRINT_VOLUME&from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+### PHASE 2 - KPI Equipment Uptime Evidence
+GET {{baseUrl}}/api/dashboard/drilldown?kind=K&code=KPI_UPTIME&from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+### PHASE 2 - KPI Lead Conversion Evidence
+GET {{baseUrl}}/api/dashboard/drilldown?kind=K&code=KPI_LEAD_CONVERSION&from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+### PHASE 2 - KPI At-Risk Customers Evidence
+GET {{baseUrl}}/api/dashboard/drilldown?kind=K&code=KPI_CUSTOMER_INACTIVITY&from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+
+### PHASE 2 - R1 Completed Print Volume Report
+GET {{baseUrl}}/api/dashboard/reports/R1?from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+### PHASE 2 - R2 Total Print Revenue Report
+GET {{baseUrl}}/api/dashboard/reports/R2?from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+### PHASE 2 - R3 Equipment Uptime Report
+GET {{baseUrl}}/api/dashboard/reports/R3?from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+### PHASE 2 - R4 Lead Conversion Rate Report
+GET {{baseUrl}}/api/dashboard/reports/R4?from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+### PHASE 2 - R5 At-Risk Customers Report
+GET {{baseUrl}}/api/dashboard/reports/R5?from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+
+### PHASE 2 - Database Consistency Retest
+GET {{baseUrl}}/api/dashboard?from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+### PHASE 2 - Revenue Evidence Consistency Retest
+GET {{baseUrl}}/api/dashboard/drilldown?kind=K&code=KPI_REVENUE&from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+### PHASE 2 - Lead Evidence Consistency Retest
+GET {{baseUrl}}/api/dashboard/drilldown?kind=K&code=KPI_LEAD_CONVERSION&from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+
+
+### REG-01: Historical Equipment Uptime
+GET {{baseUrl}}/api/dashboard?from=2000-01-01&to=2000-01-31
+Authorization: Bearer {{adminbToken}}
+
+### REG-02: KPI Trend Direction
+GET {{baseUrl}}/api/dashboard?from=2026-11-13&to=2026-11-13
+Authorization: Bearer {{adminbToken}}
+
+### REG-03: Invalid Evidence Kind
+GET {{baseUrl}}/api/dashboard/drilldown?kind=X&code=G5&key=3&from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+### REG-04: Customer Recommendation
+GET {{baseUrl}}/api/dashboard/drilldown?kind=G&code=G5&key=3&from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+### REG-05: Empty Report Columns
+GET {{baseUrl}}/api/dashboard/reports/R5?from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+### REG-06: Dashboard Regression
+GET {{baseUrl}}/api/dashboard?from=2026-08-01&to=2026-12-03
+Authorization: Bearer {{adminbToken}}
+
+### REG-07: Branch Authorization
+GET {{baseUrl}}/api/dashboard?from=2026-08-01&to=2026-12-03&branchId=2
+Authorization: Bearer {{managercToken}}

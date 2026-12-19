@@ -1,189 +1,203 @@
-# GroveMAP — Fresh Real Estate Payment & Installment Monitoring System
+> **Final lab exam:** Start with [FINAL-EXAM-RUBRIC.md](FINAL-EXAM-RUBRIC.md) for the five-criterion traceability and acceptance checks.
 
-**New codebase · New PostgreSQL schema · New payment-monitoring workflow**
+# iMPrints CRM — Multi-Tenant Printing-Services CRM (Laboratory Exam 2)
 
-This is a newly written Laravel 12 / Blade web application for SGRE Marketing. It is **not** a patch or modification of your previous GroveMAP code. It uses a new database schema and a GroveMAP-inspired green-and-white sidebar/dashboard layout.
+Architecture: WinForms (.NET Framework 4.8.1) --HTTP/JSON--> iMPrints.Api (ASP.NET Core .NET 10) --> iMPrints.Infrastructure (EF Core) --> 4 LocalDB databases (Platform + Tenant A/B/C).
 
-The application starts **after an external property purchase has already been agreed**. It does not market, sell, reserve, or negotiate lots. Each registered purchased lot has an independent contract amount, due schedule, payment ledger, status, and balance.
+| Project | Target | Purpose |
+|---|---|---|
+| iMPrints.WinForms | .NET Framework 4.8.1 | Forms (one per module) + Models (view models) + Services (ApiClient, UiTheme, GridHelper) |
+| iMPrints.Api | ASP.NET Core .NET 10 Web API | Controllers (one per module), JWT, `[ModuleAccess]` RBAC/tier filter, AuditService |
+| iMPrints.Domain | **.NET Standard 2.0** | Entities, per-module DTOs, Roles/Modules/RoleAccess/Role matrix (shared) |
+| iMPrints.Infrastructure | .NET 10 | EF Core DbContexts, Identity, migrations, idempotent seeder, sync outbox |
 
-> **LATEST UPDATE — Property/Development Grouping (Toril only).** The Payment Accounts sidebar opens a directory of actual named subdivisions/developments within Toril, each with its own buyer lot/payment accounts. Owner/Secretary first registers the property via **Add Property** and then selects it when creating a payment account. Toril remains the fixed location; it is **not** a property name. Existing named projects are backfilled automatically; old accounts with no known project appear in **Needs Property Assignment**. Read [`PROPERTY_GROUPING_UPDATE.md`](PROPERTY_GROUPING_UPDATE.md) before upgrading.
+Domain stays `netstandard2.0` (no newer runtime APIs) because the .NET Framework 4.8.1 client can only reference .NET Standard 2.0 libraries. The client keeps the built-in `System.Windows.Forms.DataVisualization.Charting` control; no heavyweight UI library was added.
 
-## Important delivery note
+Databases: `iMPrints_Platform` (Super Admin, Tenants/Subscriptions, Audit Log), `iMPrints_TenantA` (Basic), `iMPrints_TenantB` (Analytics), `iMPrints_TenantC` (Enterprise). Cloud is the source of truth when reachable; LocalDB is the offline fallback and offline writes are queued in `SyncOutbox` and replayed by `POST api/sync/run`. Connection strings live in `appsettings.json` / user secrets — never in code.
 
-This ZIP contains the complete *application source code*, database migrations, styles, views and test source. It deliberately does **not** contain third-party Composer/NPM `vendor/` and `node_modules/` dependencies or production secrets. You must install the dependencies and create your **own new Supabase project** before running the app. These steps were **not executed in this build environment**, because Composer and Supabase credentials are unavailable. PHP syntax checks and standalone money checks were run locally; Laravel integration tests need to be run on your setup.
+## Folder structure (instructor naming guide)
 
-## 1 — Requirements
+```
+iMPrints.Api/                                  API  ->  Controllers  ->  Folder
+  Controllers/        <Module>Controller.cs    one controller per use-case module (+ Auth, Sync, TenantControllerBase)
+  Filters/  Services/
+iMPrints.WinForms/                             View  ->  Forms  ->  model
+  Forms/
+    MainForm.cs(.Designer.cs)                  host shell (sidebar + content panel); LoginForm
+    <Module>Form.cs + <Module>Form.Designer.cs one borderless child Form per module
+    Components/
+      KpiTile.cs(.Designer.cs)                 owner-drawn KPI tile (value, delta chip, sparkline, gauge)
+      ChartCard.cs(.Designer.cs)               dashboard chart card (title, KPI badge, chart, click hint)
+    Dialogs/
+      InsightDialog.cs(.Designer.cs)           Analysis / Data Report / How computed / Action
+      RetentionEditorForm.cs(.Designer.cs)     PromotionEditorForm.cs(.Designer.cs)
+      ReasonPromptDialog.cs(.Designer.cs)      UserEditForm.cs(.Designer.cs)   SubscriptionEditForm.cs(.Designer.cs)
+  Models/             <Module>Model.cs         one view model per module (+ InsightRequest)
+  Services/           ApiClient, UiTheme, GridHelper, UiHelper, Session
+iMPrints.Domain/                               Domain  ->  Entities  ->  model
+  Entities/                                    entity classes (netstandard2.0)
+  Dtos/               <Module>Dtos.cs          one DTO file per module (+ AuthDtos, SyncDtos)
+  Security/  Constants/  Pricing/
+iMPrints.Infrastructure/
+  Data/  Identity/  Migrations/Platform|Tenant/  Services/
+```
 
-- PHP 8.2+ (8.3 or 8.4 recommended) with `pdo_pgsql`, `pgsql`, `openssl`, `mbstring`, `xml`, `ctype`, `fileinfo`, `tokenizer`, `filter` and `intl` as supported by your PHP build.
-- Composer 2, Node.js 20+ and npm.
-- A **new** Supabase account/project (or dedicated new PostgreSQL database).
-- Laravel 12 dependencies installed using `composer install` (Laravel Breeze is listed as a development dependency; this project uses its own authorized-only Blade login flow).
-- For tests with SQLite, the `pdo_sqlite` PHP extension.
+Where the UI lives: every Form, dialog and component keeps its layout in its own `X.Designer.cs` and its logic in `X.cs`.
+The only controls created at run time are the six dashboard `ChartCard`s and the six `KpiTile`s, because there is one per
+API-supplied graph / KPI. `KpiTile` is painted by hand, so its designer file only holds base properties.
 
-Laravel 12 setup reference: https://laravel.com/docs/12.x/installation
+## Module map (use-case oval -> controller -> form -> view model -> DTOs -> route)
 
-## 2 — Create a fresh Supabase database
+| Use-case module | Controller | Form (+ Designer) | View model | DTO file | Route |
+|---|---|---|---|---|---|
+| Subscription Management | SubscriptionManagementController | SubscriptionManagementForm (+SubscriptionEditForm) | SubscriptionManagementModel | SubscriptionManagementDtos | `api/subscriptions` |
+| Audit Log | AuditLogController | AuditLogForm | AuditLogModel | AuditLogDtos | `api/audit` |
+| User Management | UserManagementController | UserManagementForm (+UserEditForm) | UserManagementModel | UserManagementDtos | `api/users` |
+| Branch Management | BranchManagementController | BranchManagementForm | BranchManagementModel | BranchManagementDtos | `api/branches` |
+| Customer Management | CustomerManagementController | CustomerManagementForm | CustomerManagementModel | CustomerManagementDtos | `api/customers` |
+| Promotions & Retentions Management | PromotionsRetentionsManagementController | PromotionsRetentionsManagementForm (+Retention/Promotion editors, ReasonPromptDialog) | PromotionsRetentionsManagementModel | PromotionsRetentionsManagementDtos | `api/retention-actions`, `api/promotions` |
+| Lead & Pipeline Management | LeadPipelineManagementController | LeadPipelineManagementForm | LeadPipelineManagementModel | LeadPipelineManagementDtos | `api/leads` |
+| Returns & Feedback Management | ReturnsFeedbackManagementController | ReturnsFeedbackManagementForm | ReturnsFeedbackManagementModel | ReturnsFeedbackManagementDtos | `api/returnsfeedback` |
+| Reporting and Analytics | ReportingAnalyticsController | ReportingAnalyticsForm (+KpiTile, ChartCard, InsightDialog) | ReportingAnalyticsModel | ReportingAnalyticsDtos | `api/dashboard`, `api/dashboard/drilldown` |
+| Inquiry Management | InquiryManagementController | InquiryManagementForm | InquiryManagementModel | InquiryManagementDtos | `api/inquiries` |
+| Product and Inventory Management | ProductInventoryManagementController | ProductInventoryManagementForm | ProductInventoryManagementModel | ProductInventoryManagementDtos | `api/inventory` |
+| Equipment Management | EquipmentManagementController | EquipmentManagementForm | EquipmentManagementModel | EquipmentManagementDtos | `api/equipment` |
+| Follow-up Management | FollowUpManagementController | FollowUpManagementForm | FollowUpManagementModel | FollowUpManagementDtos | `api/followups` |
+| Print Order Management (extra, supports the others) | PrintOrderManagementController | PrintOrderManagementForm | PrintOrderManagementModel | PrintOrderManagementDtos | `api/printorders` |
 
-1. Go to https://supabase.com/dashboard and **create a NEW project**, distinct from the old GroveMAP project.
-2. Under **Connect / Database**, copy the **session pooler** PostgreSQL connection details (host, port, database, pooler username and database password). Copy the values exactly as provided by your new project.
-3. Do not copy the old database's tables or the old `.env` file.
-4. Supabase dashboard's project URL and service-role key are **not required** for this app: Laravel connects directly to PostgreSQL over SSL.
-5. Leave the new DB unpopulated. `php artisan migrate --seed` creates the **new** schema and the single Toril branch location.
+Shared infrastructure (not a module): `AuthController` / `AuthDtos`, `SyncController` / `SyncDtos`, `TenantControllerBase`.
+Print Order Management is not in the use-case diagram; it stays as a supporting module because the revenue, volume and
+retention data come from print orders. API routes are unchanged from the baseline.
 
-> Do not commit `.env`, passwords or service-role keys. This app has **no online payment gateway**. It records externally received payments only.
+## Laboratory Exam 2 — what was delivered
 
-## 3 — Install and configure (Windows PowerShell)
+The exam asks for: Business Intelligence (KPIs, 6 significant graphs, reports) and Actions based on BI, documented with a
+reason (Retentions). Graphs are clickable and open a description / analysis plus the table or graph showing how the data
+was derived. Each action shows its reason as problem and solution.
 
-Unzip the project, open it in **VS Code**, then open a terminal in its root (the folder that contains `artisan`).
+**A. Dashboard (ReportingAnalyticsForm)** — cobalt theme from `UiTheme`, one vertically scrolling page.
+- Six owner-drawn `KpiTile`s: rounded tinted gradients, soft shadow, hover highlight, large value (auto-shrinks if long),
+  target, delta chip vs the previous equal-length period (direction-aware colours), sparkline. At least two tiles are
+  semicircle gauges (Equipment Uptime and Lead Conversion; if fewer than two are gauges, the first KPIs with a target are used).
+  Layout: 6 across when wide, 3 x 2 / 2 x 3 when narrower, never below 250 px wide.
+- Six `ChartCard`s, each a different chart type and accent colour: two columns when each card can stay at least 560 px wide,
+  otherwise one; cards are about 410-430 px tall. Every card shows title, subtitle, aligned-KPI badge, a click hint, axis
+  titles with units, and an empty-state message when the range has no data.
+- Clicking works on every chart type: each DataPoint carries its graph point, so hit-testing is exact for Funnel, Bubble,
+  Area, Doughnut and stacked series. The mouse wheel scrolls the page even over a chart.
+
+**B. Date filter** — From / To pickers, Apply, Reset, quick ranges (This Month, Last 30 Days, This Quarter, This Year).
+- Validation shows inline and disables Apply: From <= To, To not in the future, at most 5 years (1,825 days). The API enforces the same rules.
+- The header shows the active range and the comparison period, e.g. "Showing 01 Dec 2026 - 03 Dec 2026 (3 days) · compared with 28 Nov 2026 - 30 Nov 2026".
+- The applied range is passed unchanged to every KPI, chart, report and drilldown. Unapplied picker changes are flagged and never leak into dialogs.
+- Loading disables the filter; a failed load shows a banner with Retry; an empty range shows an explanatory status and empty charts; a one-day range renders as a single column.
+
+**C. Insight dialog (click a KPI tile, a chart point or a report row)**
+- **Analysis**: what was clicked, its value and the period, then description, business implication and recommended action.
+- **Data Report**: the exact rows behind the number in a grid, with a totals line, a Table / Graph toggle for the same rows, and Export PDF.
+- **How it was computed**: range filter, final value, formula, source tables, row count.
+- **Action**: for customer-linked points, "Create Retention Action" opens the editor pre-filled with problem, solution, reason, KPI code and BI evidence.
+- A banner states **Reconciled** (green) or **Does not reconcile** (red): chart points compare the clicked value with the value the
+  API computed for that point (`SelectionValue`); KPI tiles and report rows compare the number shown with the API's final value,
+  to the precision displayed.
+- `GET api/dashboard/drilldown?code=&kind=K|G|R&key=&from=&to=` returns columns, rows, totals, formula, source tables, row count,
+  support points, final value, and the selection label / value for a clicked point.
+
+**D. Structure** — every module has a controller, a Form (+ `.Designer.cs`), a view model and a DTO file named after the module (see the map above).
+
+**E. Retentions and Promotions — CRUD with documented reasons** (Promotions & Retentions Management, two tabs)
+- Retention action: Problem, Solution, Expected outcome, Reason (>= 20 chars), KPI code, BI evidence (valid JSON), channel, action type.
+- Lifecycle: **Planned -> Approved -> Sent -> Converted / Closed**. Buttons are enabled only for the moves the API allows. Sent, Converted and
+  Closed actions are locked: only the outcome and status can change. Marking Converted requires a recorded outcome.
+- Promotion: Problem, Solution, trigger KPI, BI evidence, Reason (>= 20 chars), unique code (3-20 chars), valid dates, percent 1-100 or a fixed amount.
+- Create, Read, Update, Delete: edits need a change reason (>= 10 chars); retention delete and promotion deactivation (soft delete) need a deletion reason; every change writes an Audit Log row with its reason and BI evidence.
+- "View BI evidence" opens the same Insight dialog for the action's KPI, using the date range stored in the evidence.
+- Details panel reads Problem -> Solution -> Reason -> BI evidence -> Status -> Outcome; an impact chart compares sent vs converted.
+
+## KPI catalogue
+
+| Code | Tile | Unit | Target | Better when | Gauge | Aligned graph |
+|---|---|---|---|---|---|---|
+| KPI_REVENUE | Print Revenue | ₱ | 100,000 | higher | no | G2 |
+| KPI_PRINT_VOLUME | Print Volume | units | 500,000 | higher | no | G1 |
+| KPI_UPTIME | Equipment Uptime | % | 95 | higher | yes | G3 |
+| KPI_LEAD_CONVERSION | Lead Conversion Rate | % | 40 | higher | yes | G4 |
+| KPI_CUSTOMER_INACTIVITY | Retention Candidates | customers | 0 | lower | no | G5 |
+| KPI_STOCK_RISK | Stockout Risk Items | items | 0 | lower | no | G6 |
+
+## Graph catalogue
+
+| Graph | Title | Chart type | Aligned KPI | Clicking a point shows | Data source and formula |
+|---|---|---|---|---|---|
+| G1 | Print Volume Over Time | SplineArea (single column for a one-day range) | KPI_PRINT_VOLUME | the orders of that period | Completed print order items; units summed per bucket (days, weeks, or months for ranges over 62 days), clamped to the range |
+| G2 | Revenue by Service Category | Doughnut, total in the centre | KPI_REVENUE | the rows of that category | Completed order lines grouped by service category; revenue = sum of line totals |
+| G3 | Equipment Downtime by Machine | Bar (horizontal, red above threshold) | KPI_UPTIME | that machine's maintenance records | Maintenance records in range; uptime % = (available minutes - downtime) / available minutes |
+| G4 | Lead Conversion Funnel | Funnel | KPI_LEAD_CONVERSION | the leads in that stage | Leads by stage; conversion % = converted / total leads |
+| G5 | Customer Recency (Inactivity) | Bubble (x = days inactive, y and size = lifetime value, colour = risk band) | KPI_CUSTOMER_INACTIVITY | that customer, with Create Retention Action | The 25 customers with the highest lifetime value; days since last completed order; candidates at 90+ days |
+| G6 | Inventory Stock Health | StackedColumn (healthy / low / critical) | KPI_STOCK_RISK | the items of that category and status | Inventory items grouped by category; status from on-hand vs reorder level |
+
+Reports: R1 Print Volume, R2 Revenue by Service Category, R3 Equipment Downtime, R4 Lead Pipeline, R5 Customer Retention, R6 Inventory Reorder. Double-click a row to open its Data Report.
+
+## BI -> Action -> Reason
+
+An action is only justified when a KPI or graph shows a problem. These are the links in the seeded demo data (`SeedBiImprovementDataAsync`):
+
+| BI evidence (KPI / graph) | Problem found (from the seed) | Solution (action) | Reason documented |
+|---|---|---|---|
+| KPI_CUSTOMER_INACTIVITY / G5 | A high-value customer placed no order for 130+ days; three high-LTV customers inactive 90+ days | Retention action (promo by SMS, follow-up call) and a win-back promotion | Lifetime value at risk; the evidence JSON stores days inactive, lifetime value and the date range |
+| KPI_CUSTOMER_INACTIVITY / G5 (Low band) | Customer inactive 60-89 days after regular orders; high-LTV customer with no repeat order for 45 days | Early-intervention retention actions before the 90-day Critical band | Silent churn risk shown on the Customer Recency graph |
+| KPI_PRINT_VOLUME / G1 | Order volume fell about 22% versus the previous equal-length period; press capacity underused | Volume-recovery promotion | The period comparison on the Print Volume trend |
+| KPI_REVENUE / G2 | Repeat frequency of high-LTV customers slipped; the category mix depends on repeat Personalized Printing orders | Loyalty promotion on that category | The Revenue by Category mix in the evidence |
+
+Stock risk (KPI_STOCK_RISK / G6) has no seeded action; a reorder or clearance promotion created from it would follow the same pattern (problem, solution, reason, evidence).
+
+## Quick start
+
+1. Open `iMPrints.sln` in Visual Studio 2022 (do **not** use "Open Folder"); wait for NuGet restore.
+2. Solution Properties > Multiple startup projects: `iMPrints.Api` = Start (first), `iMPrints.WinForms` = Start.
+3. Press F5. The API listens on `http://localhost:5080`; the WinForms login window opens. `http://localhost:5080/health` returns `{ "status": "ok" }`.
+4. Log in (password `Password123!`). Use `adminb` (Tenant B / Analytics) for the full BI + retention demo.
+
+Command line:
 
 ```powershell
-composer install
-Copy-Item .env.example .env
+dotnet build iMPrints.sln
+dotnet run --project iMPrints.Api --urls http://localhost:5080
+# then start iMPrints.WinForms\bin\Debug\net481\iMPrints.WinForms.exe
 ```
 
-Update your **new project's** `.env`:
+Migrations apply and demo data seeds automatically on first run. To start fresh, delete `iMPrints_Platform`, `iMPrints_TenantA`, `iMPrints_TenantB`, `iMPrints_TenantC` in SQL Server Object Explorer, then run again.
 
-```ini
-DB_CONNECTION=pgsql
-DB_HOST=YOUR_NEW_PROJECT_SESSION_POOLER_HOST
-DB_PORT=5432
-DB_DATABASE=postgres
-DB_USERNAME=YOUR_NEW_PROJECT_POOLER_USERNAME
-DB_PASSWORD=YOUR_NEW_DATABASE_PASSWORD
-DB_SSLMODE=require
-APP_URL=http://127.0.0.1:8000
-APP_TIMEZONE=Asia/Manila
-SESSION_DRIVER=file
-CACHE_STORE=file
-```
+## Demo accounts (password `Password123!`)
 
-Your Supabase host and username must come from the **new project's** connection settings. Port may vary; use the value that Supabase actually gives you.
+| Username | Role | Tenant / tier |
+|---|---|---|
+| superadmin | Super Admin | Platform |
+| admin / manager / staff | AdminOwner / Manager / Staff | Tenant A / Basic |
+| adminb / managerb / staffb | AdminOwner / Manager / Staff | Tenant B / Analytics |
+| adminc / branchc / managerc / staffc | AdminOwner / Branch / Manager / Staff | Tenant C / Enterprise |
 
-Then run:
+## Demo script (about 7 minutes, account `adminb`)
 
-```powershell
-php artisan key:generate
-php artisan migrate --seed
-php artisan grovemap:bootstrap-owner
-npm install
-npm run build
-php artisan serve
-```
+1. Log in as `adminb` (Tenant B, Analytics) and open **Reporting and Analytics**. Point out the six KPI tiles (two gauges) and the six differently-typed charts.
+2. Press **Last 30 Days**, then type a From date after the To date to show the inline error; press Reset.
+3. Click the **Revenue** tile: Analysis, then the Data Report table, the Graph toggle, and the green **Reconciled** banner.
+4. Click a slice of **Revenue by Service Category**, then a bar of **Equipment Downtime**: each opens only that point's rows.
+5. Click a bubble in **Customer Recency**, open the Action tab and choose **Create Retention Action**: problem, solution and reason are pre-filled. Save it.
+6. Open **Promotions & Retentions Management**: Approve the action, Send it, Mark it Converted with an outcome; try to edit it after it is sent (locked).
+7. Edit a Planned action (change reason required), deactivate a promotion (deletion reason required), then click **View BI evidence**.
+8. Log in as `superadmin` and open **Audit Log**: every step above appears with its reason and BI evidence.
 
-When you run `grovemap:bootstrap-owner`, enter a **real name, new email, and a strong password of at least 12 characters**. No default admin password is bundled. Visit http://127.0.0.1:8000 and log in as Owner. Create a **Secretary / Admin** and **Cashier** in Employee Management. Log in as Owner or Secretary to register buyers and payment accounts.
+## Tiers and RBAC
 
-On macOS/Linux, instead of `Copy-Item`, run `cp .env.example .env`.
+- **Basic** (Tenant A): Print Orders, Customers, Inquiries, Returns & Feedback, Follow-ups.
+- **Analytics** (Tenant B): Basic + Reporting and Analytics, Lead & Pipeline, Promotions & Retentions, Product & Inventory, Equipment.
+- **Enterprise** (Tenant C): Analytics + Branch Management and the Branch role.
+- Super Admin: Subscription Management, Audit Log, User Management. Enforcement happens twice: the sidebar only lists allowed modules, and the API rejects forbidden calls with 403 (`[ModuleAccess]`, `RoleAccess.cs`).
 
-**If Supabase says “could not translate host name”:** check the host and project ref, and verify you copied the actual host rather than the placeholder string. **If “could not find driver”:** enable `pdo_pgsql` in the `php.ini` used by your PHP CLI.
+## Build verification
 
-## 4 — Roles and workflow
-
-| Role | Main capability | Restrictions |
-| --- | --- | --- |
-| **Secretary / Admin** | Register buyers; encode Toril lot details, agreement amount and payment terms; generate schedules; manage employees | Cannot post new collected payments, reverse posted receipts, or manually mark fully paid |
-| **Cashier** | Search accounts; post actual received payments; track installments, overdue and collections; request payment reversal | Cannot edit purchase price, manage staff, import historical amounts or approve reversals |
-| **Owner** | Register and edit buyers; create Toril payment accounts; view all dashboards/reports; import verified legacy payment history/opening paid amount; approve/reject reversal requests; bootstrap employee setup | Cannot post an ordinary new collection (only Cashier can) |
-| **Buyer** | View only their linked lots, payment history, installment schedules, balances, status and print statement | Cannot access another buyer's records or any modification/reporting operations |
-
-**Normal operational process:**
-
-1. **Offline:** SGRE Marketing and buyer complete purchase agreement outside GroveMAP.
-2. **Owner or Secretary:** Register buyer; optionally create a secure buyer login.
-3. **Owner or Secretary:** Add the correct property/subdivision in the Toril property directory, if not already registered. Create a **separate payment account for each purchased lot**, selecting that property, and entering block, lot, area, optional company contract/document reference, agreed amount and payment terms.
-4. **System:** Generate spot-cash or monthly schedule. Agreed down payment **does not** count as paid until Cashier posts it.
-5. **Cashier:** Open buyer account → Record Payment → enter actual date, amount, receipt, and method. Amount cannot exceed outstanding balance.
-6. **System:** Allocate funds earliest-due first; update total paid, remaining balance, and status automatically.
-7. **Owner:** Track collections, outstanding, overdue accounts and reports. Approve/reject requested reversal of an incorrect receipt.
-8. **Buyer:** Sign in to see only their account(s) and print their statement.
-
-## 5 — Financial integrity
-
-- Stores `DECIMAL(15,2)` money in PostgreSQL; computes with **integer cents** (not binary floating point).
-- **Unpaid:** zero posted payment amount. **Partially Paid:** some paid, outstanding > 0. **Fully Paid:** amount paid equals contract.
-- **Overdue** is independent: one or more due schedule entries have an unpaid portion after their due date.
-- Installment rounding difference is added to the last payment obligation.
-- An agreed down payment is **never** treated as a collected receipt.
-- Unique submission UUIDs and receipt constraints guard against accidental duplicate payments.
-- DB transaction + account row lock prevent concurrent overpayment races.
-- Payment entries are immutable through UI. Cashier requests reversals; Owner decides; reversed entries remain in history; valid remaining receipts are reallocated to the earliest unpaid installments.
-- Imported **historical / opening-balance payments** reconcile the buyer's balance but are not counted as fresh cash collection in period reports.
-- All critical payment actions record who did what in `payment_audit_logs`.
-
-## 6 — Database design
-
-Fresh database tables created through Laravel migrations:
-
-`users`, `buyers`, `locations` (Toril only), `payment_accounts`, `installment_schedules`, `payments`, `payment_allocations`, `payment_reversal_requests`, `payment_audit_logs`, `password_reset_tokens`, `sessions` (plus Laravel's `migrations`).
-
-See [docs/DATABASE_DESIGN.md](docs/DATABASE_DESIGN.md) for relationships and constraints. The location table is retained only as a fixed reference to Toril, not as an editable branch directory.
-
-## 7 — Run checks and tests
-
-```powershell
-php artisan route:list
-php artisan migrate:status
-php artisan test
-npm run build
-```
-
-`php artisan test` needs `pdo_sqlite` for the included in-memory database tests. **Tests have not been executed against a live Laravel instance in this delivery.** Test source includes permission checks, duplicate submissions, balance computations, overdue, rounding, spot-cash, reversal reallocation and buyer isolation.
-
-Manual acceptance test:
-
-1. Log in as **Owner or Secretary**; register two buyers.
-2. Create two separate payment accounts for the same buyer: e.g. ₱120,000 / 12 months and ₱50,000 spot cash; verify separate schedules.
-3. Confirm before any payment: **Unpaid**, zero collected and full outstanding.
-4. Log in as **Cashier** and record ₱10,000 toward first account. Confirm **Partially Paid**, ₱110,000 balance, and first month settled.
-5. Submit same form a second time with the same idempotency key: it must not create another payment.
-6. Try recording a payment exceeding the remaining balance: it must be rejected.
-7. Inspect a previous due date after its due day: status remains **Partially Paid** *and* may be **Overdue**.
-8. Request correction of an incorrect receipt; Owner reviews and approves; original entry remains **Reversed**.
-9. Log in as Buyer and confirm they **cannot** open another buyer's account URL.
-10. Import an old paid amount as **Owner**; confirm it reduces outstanding but does not appear in today's regular collections.
-
-## 8 — Production checklist
-
-- Configure valid HTTPS `APP_URL`, set `APP_ENV=production`, `APP_DEBUG=false` and `SESSION_SECURE_COOKIE=true`.
-- Do not share the initial passwords in chats or screenshots; each user should immediately change theirs using **My Profile**.
-- Use a reliable process/web server, secure environment variables, database backups and role-separated Supabase permissions.
-- Configure a supported mail provider if automated password delivery/reset emails are later implemented. Password reset email workflows are **not included** in the current project.
-- The built-in dashboard calculates detailed snapshots for current records. For very large datasets, replace whole-account dashboard loading with preaggregated SQL/materialized views.
-- External purchase agreements and payment proof must be validated by employees outside this app.
-
-## UI
-
-- Laravel Blade views under `resources/views/`, no React/Vue/Inertia.
-- Green-and-white modern **GroveMAP-inspired** dashboard with sidebar navigation, four summary cards, six-month collection chart, status visualization, tables and print views.
-- Tailwind 4 is provided as a Vite build dependency; `public/assets/grovemap.css` is bundled as a CSS fallback and full branded dashboard styling. Views remain usable without a running Vite development server.
-- `docs/UI_PREVIEW.html` is a **design-only illustration with sample data**. Actual application views query the new database and do not use sample financial records.
-
-## Scope intentionally excluded
-
-Property marketplace/listings, lot inventory availability, reservations, agent chat, sale/negotiation workflow, CTS authoring, online card/bank payments, payroll, commissions and full ERP/accounting features.
-
-## Toril-only scope & corrected Owner permissions
-
-This updated release serves **SGRE Marketing - Toril Branch only**. Owner and Secretary/Admin may register/edit buyers and create payment accounts; the Cashier alone posts ordinary new collections. There is no location management form or location selector, and no other cities are seeded. See [TORIL_BRANCH_PATCH.md](TORIL_BRANCH_PATCH.md) for upgrade instructions if you already installed the previous ZIP.
-
-
-## October 25, 2026 – Short Buyer IDs and optional company document number
-
-- Buyer IDs now appear as `BUY-0001`, `BUY-0002` and so on. Their numeric suffix derives from the database ID. IDs are unique but **do not necessarily represent uninterrupted numbering** if records are deleted or rolled back.
-- The existing buyer codes are converted to this format by a **new non-destructive migration**. Old buyer codes are retained as `legacy_buyer_code` so older document references remain searchable; still back up the database before deploying.
-- **Company Contract / Document No.** is now optional. Only fill it in when SGRE already assigns its own document number to the purchase paperwork.
-- GroveMAP still automatically assigns a unique internal Payment Account ID, even when the optional company document number is blank.
-- Existing accounts, payments, schedules and audit records are kept. Do not use `migrate:fresh`.
-- After replacing project files, run `php artisan optimize:clear` then `php artisan migrate`.
-- If the project uses a shared/live database, make a backup before applying the buyer code renumbering. The previous codes remain in a separate `legacy_buyer_code` column and can still be used in Buyer Management search.
-
-
-## Consolidated Toril release — password eye buttons
-
-This ZIP also includes all previous Toril-only, Owner/Secretary access, shorter Buyer ID, and optional company document-number changes. See [COMPLETE_UPDATE_HISTORY.md](COMPLETE_UPDATE_HISTORY.md).
-
-- **Login:** An eye button beside the password allows staff and buyers to temporarily show or hide what they typed.
-- **My Profile → Change password:** Independent eye buttons for Current password, New password, and Confirm new password.
-- **Accessible:** The button is keyboard-usable, has a changing Show/Hide label for screen readers, and is `type="button"` so it will not submit the form.
-- **Privacy:** Fields start hidden on every page load; the toggle runs only in the browser and does not alter backend validation or hashing. Keep passwords hidden in shared or public spaces.
-- The JavaScript is included directly from `public/assets/password-visibility.js`, so it does **not** require an npm/Vite build just to enable the eye buttons.
-- If updating an existing install, back up your database and files, then run `php artisan optimize:clear` and `php artisan migrate`. Do not run `migrate:fresh`. Hard-refresh the browser after applying new CSS and JavaScript.
+Run `dotnet build iMPrints.sln` and record the result here: expected **0 Warning(s), 0 Error(s)**. The Phase 2-8 refinements
+(view-model split, designer files, dashboard, drilldown reconciliation, date filter, retention lifecycle) were made without a
+compiler available, so the first build on your machine is the real check. No new database migration was added.
+See `QA-CHECKLIST.md` for the full test script and `RELEASE-NOTES.txt` for the change list.

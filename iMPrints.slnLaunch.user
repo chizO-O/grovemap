@@ -1,0 +1,15 @@
+[
+  {
+    "Name": "New Profile",
+    "Projects": [
+      {
+        "Path": "iMPrints.Api\\iMPrints.Api.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "iMPrints.WinForms\\iMPrints.WinForms.csproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]

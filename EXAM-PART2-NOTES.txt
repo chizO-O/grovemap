@@ -1,0 +1,18 @@
+iMPrints CRM – Exam Improvements Part 2
+
+Implemented in this patch:
+- Dashboard API now accepts optional ISO date query parameters: api/dashboard?from=YYYY-MM-DD&to=YYYY-MM-DD.
+- Default date range is the first day of the current month through today.
+- Rejects From > To and ranges longer than five years with HTTP 400 and a clear message.
+- Uses an exclusive end boundary so all records on the selected To date are included.
+- Adds From and To values to DashboardDataDto.
+- Applies selected dates to completed print-order volume/revenue, maintenance downtime, and lead pipeline data used by KPIs, graphs and reports.
+- G1 uses daily buckets for ranges up to 120 days and weekly buckets for longer ranges.
+- WinForms Command Center has From/To date pickers, Apply, This Month, Last 30 Days, This Quarter, and This Year.
+- Existing API route remains api/dashboard; no database migration is required.
+
+Important limitations / next work:
+- Inventory stock is a current-state snapshot and does not have historical stock movement dates in the existing dashboard query. It remains a current snapshot regardless of selected period.
+- Customer recency uses the selected To date as its as-of date, but customer records are current records; full historical customer state would require dated order-history aggregation.
+- Previous-period KPI deltas/sparklines and typed drilldown endpoints are not part of this patch; they are subsequent exam tasks.
+- This environment does not have the .NET SDK installed, so the solution build could not be run here. Build and smoke-test in Visual Studio before replacing your original folder.

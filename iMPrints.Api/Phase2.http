@@ -1,0 +1,47 @@
+@base = http://localhost:5000
+@token = REPLACE_WITH_TENANT_B_OWNER_JWT
+@from = 2026-11-01
+@to = 2026-12-10
+
+### Dashboard: expect 6 KPIs and 6 graphs
+GET {{base}}/api/dashboard?from={{from}}&to={{to}}
+Authorization: Bearer {{token}}
+
+### Repeat rate: compare IsRepeat count / row count
+GET {{base}}/api/dashboard/drilldown?kind=K&code=KPI_REPEAT_CUSTOMER_RATE&from={{from}}&to={{to}}
+Authorization: Bearer {{token}}
+
+### At-risk customers: each row must have DaysInactive >= 90
+GET {{base}}/api/dashboard/drilldown?kind=K&code=KPI_CUSTOMER_INACTIVITY&from={{from}}&to={{to}}
+Authorization: Bearer {{token}}
+
+### G6 point: first bucket returning customers
+GET {{base}}/api/dashboard/drilldown?kind=G&code=G6&key={{from}}:Returning&from={{from}}&to={{to}}
+Authorization: Bearer {{token}}
+
+### All graph evidence (repeat for G1 through G6)
+GET {{base}}/api/dashboard/drilldown?kind=G&code=G2&from={{from}}&to={{to}}
+Authorization: Bearer {{token}}
+
+### Reports (R1 through R6)
+GET {{base}}/api/dashboard/reports/R6?from={{from}}&to={{to}}
+Authorization: Bearer {{token}}
+
+### Invalid date range: 400
+GET {{base}}/api/dashboard?from={{to}}&to={{from}}
+Authorization: Bearer {{token}}
+
+### Unknown basis: 400
+GET {{base}}/api/dashboard/drilldown?kind=G&code=G999&from={{from}}&to={{to}}
+Authorization: Bearer {{token}}
+
+### Unauthorized branch on Tenant B: 403
+GET {{base}}/api/dashboard?from={{from}}&to={{to}}&branchId=1
+Authorization: Bearer {{token}}
+
+### No token: 401
+GET {{base}}/api/dashboard
+
+### Tenant A or Staff: replace token, expect 403
+GET {{base}}/api/dashboard?from={{from}}&to={{to}}
+Authorization: Bearer REPLACE_WITH_TENANT_A_OR_STAFF_JWT
